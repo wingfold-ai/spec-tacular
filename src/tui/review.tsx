@@ -93,8 +93,11 @@ export interface ReviewScreenProps {
    * Absent, or failing, the card shows both answers and the developer judges.
    */
   compareAnswer?: (q: Question, requirementText: string, given: string) => Promise<Comparison>;
-  /** Records the developer's answer to the current question, and whether it matched. */
-  onAnswer?: (given: string, comparison: { agreed: boolean; difference?: string }) => void;
+  /**
+   * Records the developer's answer to the current question, whether it
+   * matched, and whether it holds for the whole project (a ground rule).
+   */
+  onAnswer?: (given: string, comparison: { agreed: boolean; difference?: string; groundRule?: boolean }) => void;
   /** `d` on a question: left for later, its requirement deferred with it. */
   onDecideLater?: () => void;
   onMove: (delta: number) => void;
@@ -126,7 +129,9 @@ export function ReviewScreen(props: ReviewScreenProps) {
    * The developer's answer and the agent's side by side, for the developer to
    * judge: when no agent can compare them.
    */
-  const [reveal, setReveal] = createSignal<{ q: Question; given: string } | null>(null);
+  const [reveal, setReveal] = createSignal<{ q: Question; given: string; groundRule: boolean } | null>(null);
+  /** ctrl+g in the answer prompt: the answer holds for the whole project. */
+  const [groundRule, setGroundRule] = createSignal(false);
   /**
    * A card is taller than the screen once a formula brings its reading,
    * matrices and flags: it scrolls, and the long parts fold to a line each
@@ -203,6 +208,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     setDraft('');
     setPick(-1);
     setRecall(-1);
+    setGroundRule(false);
   };
 
   const accept = () => {
@@ -220,8 +226,9 @@ export function ReviewScreen(props: ReviewScreenProps) {
     // what is wrong for a rejection (the revising agent gets it), what would
     // verify it for a deferral (problem-analysis §8). An empty line is not one.
     if (text === '') return;
+    const projectWide = groundRule();
     closePrompt();
-    if (kind === 'answer') return void submitAnswer(text);
+    if (kind === 'answer') return void submitAnswer(text, projectWide);
     if (kind === 'accept') props.onAccept(text);
     else if (kind === 'reject') props.onReject(text);
     else props.onDefer(text);
@@ -247,23 +254,27 @@ export function ReviewScreen(props: ReviewScreenProps) {
   };
 
   /** After a blind answer: compare it with the agent's, then act on the result. */
-  const submitAnswer = async (given: string) => {
+  const submitAnswer = async (given: string, projectWide: boolean) => {
     const current = item();
     if (!current || !isQuestion(current.item)) return;
     const q = current.item;
     const parent = parentOf(q);
-    if (!props.compareAnswer || !parent) return setReveal({ q, given });
+    if (!props.compareAnswer || !parent) return setReveal({ q, given, groundRule: projectWide });
     setComparing(true);
     let result: Comparison;
     try {
       result = await props.compareAnswer(q, parent.text, given);
     } catch {
       setComparing(false);
-      return setReveal({ q, given });
+      return setReveal({ q, given, groundRule: projectWide });
     } finally {
       setComparing(false);
     }
-    props.onAnswer?.(given, { agreed: result.same, ...(result.difference ? { difference: result.difference } : {}) });
+    props.onAnswer?.(given, {
+      agreed: result.same,
+      ...(result.difference ? { difference: result.difference } : {}),
+      ...(projectWide ? { groundRule: true } : {}),
+    });
     if (result.same) {
       setFlash(`Same as the agent's answer (“${q.answer}”): “${q.parentName}” stays as written`);
       return;
@@ -277,7 +288,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     const shown = reveal();
     if (!shown) return;
     setReveal(null);
-    props.onAnswer?.(shown.given, { agreed });
+    props.onAnswer?.(shown.given, { agreed, ...(shown.groundRule ? { groundRule: true } : {}) });
     if (agreed) setFlash(`“${shown.q.parentName}” stays as written`);
     else reviseWith(shown.q, shown.given);
   };
@@ -359,6 +370,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
       if (isCancel(key)) closePrompt();
       else if (key.name === 'return' || key.name === 'enter') submitPrompt();
       else if (key.name === 'tab') nextPick();
+      else if (prompt() === 'answer' && key.ctrl && key.name === 'g') setGroundRule((v) => !v);
       else if (key.name === 'up') stepRecall(1);
       else if (key.name === 'down') stepRecall(-1);
       else line.edit(key);
@@ -602,6 +614,11 @@ export function ReviewScreen(props: ReviewScreenProps) {
             {prompt() === 'answer' ? 'Your answer?' : prompt() === 'accept' ? (noun() === 'decision' ? 'Why take this decision?' : 'What did you check?') : prompt() === 'reject' ? 'Why reject?' : 'What would verify it?'}
           </text>
           <text style={{ fg: THEME.text }}>{withCursor(draft(), line.cursor(), '_')}</text>
+          <Show when={prompt() === 'answer'}>
+            <text style={{ fg: groundRule() ? THEME.ok : THEME.dim }}>
+              {`  ${groundRule() ? '[x]' : '[ ]'} ctrl+g it holds for the whole project: keep it as a ground rule`}
+            </text>
+          </Show>
           <Show when={picks().length > 0}>
             <text style={{ fg: THEME.dim }}>
               {`  tab: ${picks().map((p, i) => (i === pick() ? `[${p}]` : p)).join(' · ')}`}

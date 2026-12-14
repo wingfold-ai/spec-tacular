@@ -101,7 +101,11 @@ async function mount(options: { compare?: (q: Question, text: string, given: str
       await setup.flush();
     }
   };
-  return { frame: () => setup.captureCharFrame(), press, type, settle, session, revising, compared };
+  const ctrl = async (k: string) => {
+    await setup.mockInput.pressKey(k, { ctrl: true });
+    await setup.flush();
+  };
+  return { frame: () => setup.captureCharFrame(), press, ctrl, type, settle, session, revising, compared };
 }
 
 const same = async (): Promise<Comparison> => ({ same: true, difference: '' });
@@ -197,6 +201,19 @@ describe("the agent's questions, asked blind", () => {
       'open question: Does an empty participants list mean "everyone" or is it invalid?',
     );
     expect(ui.session().review.answers?.[q!.item.id]).toMatchObject({ later: true });
+  });
+
+  test('ctrl+g keeps the answer as a ground rule for the whole project', async () => {
+    const ui = await mount({ compare: same });
+    await ui.press('a');
+    expect(ui.frame()).toContain('[ ] ctrl+g it holds for the whole project');
+    await ui.type('everyone shares it');
+    await ui.ctrl('g');
+    expect(ui.frame()).toContain('[x] ctrl+g it holds for the whole project');
+    await ui.press('RETURN');
+    await ui.settle();
+    const q = ui.session().items[0]!;
+    expect(ui.session().review.answers?.[q.item.id]).toMatchObject({ given: 'everyone shares it', groundRule: true });
   });
 
   test('r on a question does not reveal the requirement', async () => {

@@ -38,7 +38,8 @@ import {
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import { currentItem, moveTo } from '../core/session.ts';
 import { loadProjectConfig } from '../core/project-config.ts';
-import type { Question } from '../core/questions.ts';
+import { isQuestion, type Question } from '../core/questions.ts';
+import { recordGroundRule } from '../core/foundation.ts';
 import type { Comparison } from '../core/answers.ts';
 import { renderStop, type StopReport } from '../core/stops.ts';
 import { openInEditor, runInTerminal } from './editor.ts';
@@ -2174,7 +2175,14 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
             acceptReason={loadProjectConfig(props.input.root).review.acceptReason}
             onReject={(note) => commit(decide(session()!, 'rejected', { note }))}
             onDefer={(deferReason) => commit(decide(session()!, 'deferred', { deferReason }))}
-            onAnswer={(given, comparison) => commit(answerQuestion(session()!, given, comparison))}
+            onAnswer={(given, comparison) => {
+              const current = currentItem(session()!);
+              commit(answerQuestion(session()!, given, comparison));
+              // Every agent reads the Foundation: the next change does not ask again.
+              if (comparison.groundRule && current && isQuestion(current.item)) {
+                recordGroundRule(props.input.root, { question: current.item.question, answer: given, change: session()!.change });
+              }
+            }}
             onDecideLater={() => commit(decideLater(session()!))}
             compareAnswer={
               props.input.compareAnswer && !props.input.compareAnswer.unavailable
