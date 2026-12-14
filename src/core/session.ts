@@ -9,10 +9,12 @@
  */
 
 import type { ReviewItem } from './requirements.ts';
+import { isQuestion } from './questions.ts';
 import {
   reconcile,
   setState,
   summarize,
+  type AnswerRecord,
   type ChangeReview,
   type ReviewedItem,
   type ReviewState,
@@ -155,4 +157,58 @@ export function position(session: ReviewSession): { index: number; total: number
     index: session.items.length === 0 ? 0 : session.cursor + 1,
     total: session.items.length,
   };
+}
+
+/**
+ * Records the developer's answer to the current question and moves on.
+ *
+ * The question counts as answered either way; `agreed` says whether the
+ * agent's hidden answer meant the same. Where it did not, the requirement is
+ * revised with the developer's answer, and that revision is reviewed like
+ * any other edit: it comes back pending.
+ */
+export function answerQuestion(
+  session: ReviewSession,
+  given: string,
+  comparison: { agreed: boolean; difference?: string },
+): ReviewSession {
+  const current = currentItem(session);
+  if (!current || !isQuestion(current.item)) return session;
+  const q = current.item;
+  const record: AnswerRecord = {
+    question: q.question,
+    requirement: q.parentName,
+    agent: q.answer,
+    given,
+    agreed: comparison.agreed,
+    ...(comparison.difference ? { difference: comparison.difference } : {}),
+    at: new Date().toISOString(),
+  };
+  const answered = { ...session, review: { ...session.review, answers: { ...session.review.answers, [q.id]: record } } };
+  return decide(answered, 'accepted', { note: given });
+}
+
+/**
+ * `d` on a question: left for later. The question and the requirement that
+ * depends on it are deferred, with the open question as the reason, so the
+ * register keeps both and nothing is built on an answer nobody gave.
+ */
+export function decideLater(session: ReviewSession): ReviewSession {
+  const current = currentItem(session);
+  if (!current || !isQuestion(current.item)) return session;
+  const q = current.item;
+  let review = setState(session.review, q, 'deferred', { deferReason: 'left for later' });
+  const parent = session.items.find((i) => i.item.id === q.parent);
+  if (parent && parent.state !== 'accepted') {
+    review = setState(review, parent.item, 'deferred', { deferReason: `open question: ${q.question}` });
+  }
+  review = {
+    ...review,
+    answers: {
+      ...review.answers,
+      [q.id]: { question: q.question, requirement: q.parentName, agent: q.answer, later: true, at: new Date().toISOString() },
+    },
+  };
+  const updated = build(session.change, session.items.map((i) => i.item), review, session.cursor);
+  return withCursor(updated, nextOpenIndex(updated, updated.cursor));
 }

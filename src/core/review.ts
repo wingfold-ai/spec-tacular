@@ -54,6 +54,31 @@ export interface ChangeReview {
    * the document that is accepted, and its hash that must still match.
    */
   documents?: Record<string, DocumentReview>;
+  /**
+   * The agent's open questions as the developer answered them blind, by
+   * question id. Kept apart from `requirements` on purpose: a question whose
+   * answer revised its requirement is gone from the specs afterwards, and its
+   * record must not go with it.
+   */
+  answers?: Record<string, AnswerRecord>;
+}
+
+/** One of the agent's questions, as it was answered in the review. */
+export interface AnswerRecord {
+  question: string;
+  /** The requirement that asked it. */
+  requirement: string;
+  /** What the agent had assumed, hidden from the developer until they answered. */
+  agent: string;
+  /** The developer's answer; absent when they left it for later. */
+  given?: string;
+  /** Whether both answers mean the same behaviour. */
+  agreed?: boolean;
+  /** How they differ, in the comparing agent's words. */
+  difference?: string;
+  /** Left open: the requirement is deferred until it is answered. */
+  later?: boolean;
+  at: string;
 }
 
 export interface DocumentReview {
@@ -127,6 +152,7 @@ export function loadReview(projectRoot: string, change: string): ChangeReview {
       requirements: parsed.requirements ?? {},
       cursor: parsed.cursor ?? null,
       ...(parsed.documents ? { documents: parsed.documents } : {}),
+      ...(parsed.answers ? { answers: parsed.answers } : {}),
     };
   } catch {
     return emptyReview(change);

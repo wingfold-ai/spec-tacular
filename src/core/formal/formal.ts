@@ -238,7 +238,10 @@ const VAGUE =
  */
 export function vagueTerms(item: ReviewItem): string[] {
   if (!isRequirement(item) || formalOf(item)) return [];
-  const prose = [item.text, ...item.scenarios.flatMap((s) => s.body)].join('\n').replace(/\{\{example:[^}]*\}\}/g, '');
+  // An `**Asked:**` line names the vague word it settles ("promptly" —
+  // within how long?): that is the answer, not the problem.
+  const text = item.text.split('\n').filter((l) => !/^\s*\*\*Asked:\*\*/.test(l)).join('\n');
+  const prose = [text, ...item.scenarios.flatMap((s) => s.body)].join('\n').replace(/\{\{example:[^}]*\}\}/g, '');
   return [...new Set([...prose.matchAll(VAGUE)].map((m) => m[0].toLowerCase()))];
 }
 

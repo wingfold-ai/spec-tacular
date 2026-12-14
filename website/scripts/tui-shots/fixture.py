@@ -266,7 +266,20 @@ def answer_foundation(project: Path) -> None:
         doc.write_text("".join(out).rstrip() + "\n")
 
 
+# The specs stage with one open question the agent answered itself: the
+# review opens with it, blind, before any requirement.
+SPEC_WITH_QUESTION = SPEC.replace(
+    "The system SHALL lock an account quickly after several failed sign-in attempts, through `POST /api/login`.\n",
+    "The system SHALL lock an account quickly after several failed sign-in attempts, through `POST /api/login`.\n\n"
+    "**Asked:** When a user fails to sign in several times in a row, how many failures lock the account, "
+    "and for how long? — Five failures in a row; locked for 15 minutes.\n",
+)
+
+
 def build(home: Path, stage: str, env: dict[str, str]) -> Path:
+    spec = SPEC
+    if stage == "questions":
+        stage, spec = "specs", SPEC_WITH_QUESTION
     if stage not in STAGES and stage != "empty":
         raise SystemExit(f"fixture: unknown stage {stage!r}")
     project = home / "my-app"
@@ -300,7 +313,7 @@ def build(home: Path, stage: str, env: dict[str, str]) -> Path:
     write(change / ".openspec.yaml", "schema: spec-tacular\ncreated: 2026-01-15\n")
     files = [
         ("proposal", "proposal.md", PROPOSAL),
-        ("specs", "specs/auth/spec.md", SPEC),
+        ("specs", "specs/auth/spec.md", spec),
         ("risks", "risks.md", RISKS),
         ("design", "design.md", DESIGN),
         ("tasks", "tasks.md", TASKS),

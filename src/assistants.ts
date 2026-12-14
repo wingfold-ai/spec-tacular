@@ -15,6 +15,8 @@ import { buildNamePrompt, NAME_SCHEMA, parseNames } from './core/naming.ts';
 import { finalizeVision, VisionInterviewer } from './core/vision.ts';
 import { REFINE_SCHEMA, RequirementRefiner } from './core/refine.ts';
 import { AnswerRefiner } from './core/refine-answer.ts';
+import { buildComparePrompt, COMPARE_SCHEMA, parseComparison, type Comparison } from './core/answers.ts';
+import type { Question } from './core/questions.ts';
 import type { StructuredMode } from './agent/driver.ts';
 import type { Usage } from './core/usage.ts';
 import type { VisionPort } from './tui/app.tsx';
@@ -37,6 +39,11 @@ export interface Assistants {
    * ctrl+r). Null without a model; `advisorNote` says why.
    */
   answerRefiner: AnswerRefiner | null;
+  /**
+   * Compares the developer's blind answer to one of the agent's questions
+   * with the answer the agent assumed. Null without a model.
+   */
+  compareAnswer: ((q: Question, requirementText: string, given: string) => Promise<Comparison>) | null;
   /**
    * Starts — and primes — the sessions a screen is about to need, while the
    * developer reads it. Never waits, never shows, and does nothing at all
@@ -129,6 +136,16 @@ export function createAssistants(options: {
     refiner: unavailable ? null : new RequirementRefiner(askIn('think')),
     // The same conversation as revising a requirement: wording, nothing to look up.
     answerRefiner: unavailable ? null : new AnswerRefiner(askIn('think')),
+    // A yes or no with a sentence: quick, and nothing to look up.
+    compareAnswer: unavailable
+      ? null
+      : async (q, requirementText, given) =>
+          parseComparison(
+            await sessions().ask(buildComparePrompt(q, requirementText, given), COMPARE_SCHEMA, {
+              mode: 'quick',
+              timeoutMs: 60_000,
+            }),
+          ),
     warm: (target) => {
       if (unavailable) return;
       if (target === 'foundation') advisor?.prime();
