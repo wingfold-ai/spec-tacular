@@ -3,8 +3,9 @@
 Review every requirement before your coding agent builds it. spec-tacular is a
 terminal UI for spec-driven development on top of
 [OpenSpec](https://github.com/Fission-AI/OpenSpec), for Claude Code and
-opencode: accept, reject or defer each requirement your agent writes, one key at
-a time, and design and tasks are drafted only from what you accepted.
+opencode: accept, reject or defer each requirement your agent writes, one at a
+time and each with a short reason, and design and tasks are drafted only from
+what you accepted.
 
 ## Install
 

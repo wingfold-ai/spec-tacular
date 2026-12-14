@@ -23,12 +23,17 @@ const props = withDefaults(defineProps<{
 type Kind = 'a' | 'x' | 'd'
 const WHY = 'out of scope for this change'
 const VERIFY = 'a load test on staging'
+/** What the demo answers when accepting: the card's first quick pick, as tab would take it. */
+const acceptReason = computed(() => {
+  const first = props.requirements[index.value]?.scenarios[0]
+  return first ? `scenario “${first.name}” shows it` : 'matches the proposal'
+})
 
 const index = ref(0)
 const decisions = ref<Kind[]>([])
 const revised = ref<Record<number, string>>({}) // index -> original text
 const phase = ref<'idle' | 'prompt' | 'note' | 'diff' | 'flash'>('idle')
-const promptKind = ref<'x' | 'd' | null>(null)
+const promptKind = ref<Kind | null>(null)
 const flashKind = ref<Kind | null>(null)
 const status = ref('')
 const rootEl = ref<HTMLElement | null>(null)
@@ -87,8 +92,10 @@ function act(key: string) {
   }
   if (busy.value || done.value) return
   if (key === 'a') {
-    phase.value = 'flash'; flashKind.value = 'a'
-    later(() => commit('a'), 380)
+    // Accepting asks what was checked, as the TUI does; the demo takes the
+    // card's first quick pick.
+    phase.value = 'prompt'; promptKind.value = 'a'; flashKind.value = 'a'
+    later(() => commit('a'), 900)
   }
   else if (key === 'x' || key === 'd') {
     phase.value = 'prompt'; promptKind.value = key; flashKind.value = key
@@ -218,6 +225,9 @@ const activeKey = computed(() => (phase.value === 'note' ? 'r' : flashKind.value
             <p v-if="current.flag && !isRevised" class="mt-3 break-words text-st-warn">⚠ {{ current.flag }}</p>
 
             <!-- inline prompts -->
+            <p v-if="phase === 'prompt' && promptKind === 'a'" class="mt-3 break-words text-st-dim">
+              <span class="text-st-ok">what did you check?</span> › <span class="text-st-strong">{{ acceptReason }}</span><span class="st-caret">▌</span>
+            </p>
             <p v-if="phase === 'prompt' && promptKind === 'x'" class="mt-3 break-words text-st-dim">
               <span class="text-st-err">why?</span> › <span class="text-st-strong">{{ WHY }}</span><span class="st-caret">▌</span>
             </p>

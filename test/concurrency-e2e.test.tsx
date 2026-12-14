@@ -62,7 +62,7 @@ describe('reviewing while a job runs', () => {
       () => (
         <ReviewScreen
           session={session()}
-          onAccept={() => setSession((s) => decide(s, 'accepted'))}
+          onAccept={(note) => setSession((s) => decide(s, 'accepted', { note }))}
           onReject={() => {}} onDefer={() => {}} onSkip={() => {}}
           onEdit={() => {}} onMove={() => {}} onBack={() => {}}
         />
@@ -72,8 +72,11 @@ describe('reviewing while a job runs', () => {
     await setup.flush();
     renderers.push({ destroy: () => setup.renderer.destroy() });
 
-    await setup.mockInput.pressKey('a');
-    await setup.mockInput.pressKey('a');
+    for (const _ of [1, 2]) {
+      await setup.mockInput.pressKey('a');
+      for (const ch of 'checked') await setup.mockInput.pressKey(ch);
+      await setup.mockInput.pressKey('RETURN');
+    }
     await setup.flush();
 
     expect(session().summary).toMatchObject({ accepted: 2, complete: true });

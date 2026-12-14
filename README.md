@@ -29,7 +29,7 @@
   <img src="website/public/docs/shots/qs-05-review.svg" alt="The review screen: one requirement with its scenario, a flag for the undefined words 'quickly' and 'several' and for the named endpoint POST /api/login, and the keys a accept, r revise with AI, x reject, d defer" width="860">
 </p>
 
-Coding agents write requirements faster than anyone can read them, so they get skimmed and approved, and the agent builds things nobody agreed to. **spec-tacular puts every requirement your agent proposes in front of you, one at a time.** Accept it, reject it or defer it with one key, or have the agent revise just that one. Design and tasks are drafted only from what you accepted, and your agent implements those tasks.
+Coding agents write requirements faster than anyone can read them, so they get skimmed and approved, and the agent builds things nobody agreed to. **spec-tacular puts every requirement your agent proposes in front of you, one at a time.** Accept it, reject it or defer it with one key and a short reason, or have the agent revise just that one. Design and tasks are drafted only from what you accepted, and your agent implements those tasks.
 
 ## How it works
 

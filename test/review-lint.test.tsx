@@ -37,7 +37,7 @@ async function mount() {
         session={session()}
         findings={findings}
         onMarkExample={(f) => marked.push(f)}
-        onAccept={() => setSession((s) => decide(s, 'accepted'))}
+        onAccept={(note) => setSession((s) => decide(s, 'accepted', { note }))}
         onReject={() => {}} onDefer={() => {}} onSkip={() => {}}
         onEdit={() => {}} onMove={() => {}} onBack={() => {}}
       />
@@ -81,7 +81,7 @@ describe('findings in review', () => {
 
   test('a finding never blocks acceptance — the linter is advisory', async () => {
     const ui = await mount();
-    await ui.press('a');
+    await ui.press('a', ...'the value is the contract', 'RETURN');
     expect(ui.session().items[0]!.state).toBe('accepted');
   });
 });

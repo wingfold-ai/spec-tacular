@@ -1,7 +1,7 @@
 ---
 title: spec-tacular — review every requirement before your agent builds it
 seoTitle: spec-tacular · Spec-driven development you stay in control of
-description: A terminal UI on top of OpenSpec. Accept, reject or defer every requirement your coding agent writes, one key at a time. Design and tasks are drafted only from what you accepted, and your agent implements those tasks. Works with Claude Code and opencode.
+description: A terminal UI on top of OpenSpec. Accept, reject or defer every requirement your coding agent writes, one at a time, each with a reason. Design and tasks are drafted only from what you accepted, and your agent implements those tasks. Works with Claude Code and opencode.
 ---
 
 ::hero-section
@@ -9,7 +9,7 @@ description: A terminal UI on top of OpenSpec. Accept, reject or defer every req
 eyebrow: Spec-driven development for coding agents
 title: Your agent writes the spec.
 titleAccent: You decide what gets built.
-lead: spec-tacular is a terminal UI on top of OpenSpec. It puts every requirement your agent proposes in front of you, one at a time. Accept, reject or defer it with one key. Design and tasks are drafted only from what you accepted, and your agent implements those tasks.
+lead: spec-tacular is a terminal UI on top of OpenSpec. It puts every requirement your agent proposes in front of you, one at a time. Accept, reject or defer it with one key and a short reason. Design and tasks are drafted only from what you accepted, and your agent implements those tasks.
 worksWith: Works with Claude Code and opencode · built on OpenSpec · Apache 2.0
 primary: { label: Install, to: '#install' }
 secondary: { label: See how it works, to: '#how-it-works' }
@@ -117,7 +117,7 @@ lead: 'In spec-driven development the agent writes down what it will build befor
       gate: Accepted requirement by requirement
       text: The behaviour the change promises, as requirements with scenarios, reviewed one at a time.
       what: "The requirements this change adds or modifies, in OpenSpec's format: \"The system SHALL …\" plus scenarios such as WHEN a user fails to sign in five times THEN further attempts are refused for 15 minutes. spec-tacular flags vague words (\"quickly\", \"several\"), happy-path-only scenarios and premature details like a named endpoint."
-      you: "One requirement per screen: accept (a), reject (x, it asks why), defer (d, it asks what would verify it later), or revise just this one requirement with the agent (r) and read the diff before it is written."
+      you: "One requirement per screen: accept (a, it asks what you checked), reject (x, it asks why), defer (d, it asks what would verify it later), or revise just this one requirement with the agent (r) and read the diff before it is written."
       why: "This is the contract the code will be built and tested against. Reviewing one requirement at a time makes it a real decision instead of a skim, and the design is refused while any requirement is still unreviewed."
     - key: risks
       label: Risks
@@ -168,14 +168,14 @@ lead: 'In spec-driven development the agent writes down what it will build befor
 ---
 id: review
 eyebrow: The review loop
-title: One requirement on screen. One key to decide.
+title: One requirement on screen. One key and a reason to decide.
 lead: Review is the part most spec tools leave to your editor. In spec-tacular it is the main screen. Your attention goes into deciding, not into scrolling Markdown or prompting fixes.
 ---
   ::feature-grid
   ---
   columns: 2
   items:
-    - { keys: [a], title: Accept, text: The requirement moves on. Your acceptance holds for the exact text you read. }
+    - { keys: [a], title: Accept, text: 'Say what you checked, or take a quick pick from the card. Your acceptance holds for the exact text you read.' }
     - { keys: [x], title: Reject, text: 'You are asked why, and the reason is kept with the change.' }
     - { keys: [d], title: Defer, text: 'Not now. It asks what would verify it, so the requirement waits with a reason instead of being lost.' }
     - { keys: [r], title: Revise with AI, text: 'Leave a short note. The agent rewrites only that requirement, you see the diff, and only that block changes.' }

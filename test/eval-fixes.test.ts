@@ -164,8 +164,10 @@ describe('accepting the design', () => {
   test('accepts each of its decisions, so an unchanged one is not asked again', () => {
     const d = root();
     acceptDocument(d, 'c', 'design', DESIGN);
-    const states = Object.values(loadReview(d, 'c').requirements).map((r) => r.state);
-    expect(states).toEqual(['accepted', 'accepted']);
+    const decided = Object.values(loadReview(d, 'c').requirements);
+    expect(decided.map((r) => r.state)).toEqual(['accepted', 'accepted']);
+    // Accepted with a reason like any other: the design they were read in.
+    expect(decided.map((r) => r.note)).toEqual(['accepted with design.md as a whole', 'accepted with design.md as a whole']);
   });
 });
 

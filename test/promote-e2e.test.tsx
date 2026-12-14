@@ -102,7 +102,7 @@ describe('promoting from the review screen', () => {
           session={session()}
           promotable={decisions[0]!.scope === 'global'}
           onPromote={onPromote}
-          onAccept={() => setSession((s) => decide(s, 'accepted'))}
+          onAccept={(note) => setSession((s) => decide(s, 'accepted', { note }))}
           onReject={() => {}} onDefer={() => {}} onSkip={() => {}}
           onEdit={() => {}} onMove={() => {}} onBack={() => {}}
         />
@@ -156,6 +156,8 @@ describe('promoting from the review screen', () => {
     expect(ui.frame()).not.toContain('no scenarios');
 
     await ui.press('a');
+    await ui.press('TAB');
+    await ui.press('RETURN');
     expect(ui.session().summary.accepted).toBe(1);
   });
 });

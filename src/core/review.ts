@@ -27,7 +27,10 @@ export interface RequirementReview {
   /** Hash of the text that was reviewed. Null while still pending. */
   hash: string | null;
   reviewedAt: string | null;
-  /** Why it was rejected — fed back to the agent as a revision instruction. */
+  /**
+   * Why it was accepted (what the reviewer checked or relied on) or rejected
+   * (what is wrong, fed back to the agent as a revision instruction).
+   */
   note?: string;
   /** Why it was deferred, e.g. `awaiting-deployment` (problem-analysis §8). */
   deferReason?: string;

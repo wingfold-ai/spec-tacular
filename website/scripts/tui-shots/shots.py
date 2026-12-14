@@ -48,10 +48,13 @@ ACCEPT_PROPOSAL = [
     sleep(1.0),
 ]
 REVIEW = [keys("enter"), wait(r"requirement 1 of \d"), sleep(0.5)]
-# Four requirements, two risks, two design decisions: one `a` each.
+# Accepting in the review asks what was checked: tab takes the card's first
+# quick pick, enter records it.
+ACCEPT_ITEM = [keys("a"), wait(r"What did you check\?"), keys("tab", "enter"), sleep(0.4)]
+# Four requirements, two risks, two design decisions: one accept each.
 ACCEPT_ALL = [
     *REVIEW,
-    *[step for _ in range(8) for step in (keys("a"), sleep(0.4))],
+    *[step for _ in range(8) for step in ACCEPT_ITEM],
     wait(r"8 accepted · 0 pending"),
     keys("q"),
     wait(r"✓ risks ── ● design.*Read the design, then accept"),
@@ -122,11 +125,26 @@ SHOTS = [
             *OPEN,
             *ACCEPT_PROPOSAL,
             *REVIEW,
-            keys("a"),
+            *ACCEPT_ITEM,
             wait(r"requirement 2 of 4"),
             settle(),
         ],
         "alt": "The review on requirement 2 of 4, 'Lock after repeated failures': its text, its scenario, a warning about the undefined words 'quickly' and 'several', and a flag that it names an HTTP endpoint",
+    },
+    {
+        "name": "rv-accept-reason",
+        "stage": "specs",
+        "size": (COLS, 24),
+        "steps": [
+            *OPEN,
+            *ACCEPT_PROPOSAL,
+            *REVIEW,
+            keys("a"),
+            wait(r"What did you check\?"),
+            keys("tab"),
+            settle(),
+        ],
+        "alt": "Accepting requirement 1 of 4: the prompt 'What did you check?' with the first quick pick taken by tab, and the other picks from the card listed under it",
     },
     {
         "name": "qs-06-review-progress",
@@ -136,7 +154,7 @@ SHOTS = [
             *OPEN,
             *ACCEPT_PROPOSAL,
             *REVIEW,
-            keys("a"),
+            *ACCEPT_ITEM,
             wait(r"requirement 2 of 4"),
             keys("x"),
             wait(r"Why reject\?"),
@@ -145,7 +163,7 @@ SHOTS = [
                 "enter",
             ),
             wait(r"requirement 3 of 4"),
-            keys("a"),
+            *ACCEPT_ITEM,
             wait(r"requirement 4 of 4"),
             keys("d"),
             wait(r"What would verify it\?"),
@@ -162,7 +180,7 @@ SHOTS = [
             *OPEN,
             *ACCEPT_PROPOSAL,
             *REVIEW,
-            keys("a", "a", "a", "a"),
+            *[step for _ in range(4) for step in ACCEPT_ITEM],
             wait(r"risk 5 of 6"),
             settle(),
         ],
