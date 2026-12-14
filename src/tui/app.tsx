@@ -31,11 +31,15 @@ import {
   move as moveCursor,
   refresh,
   skip as skipItem,
+  answerQuestion,
+  decideLater,
   type ReviewSession,
 } from '../core/session.ts';
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import { currentItem, moveTo } from '../core/session.ts';
 import { loadProjectConfig } from '../core/project-config.ts';
+import type { Question } from '../core/questions.ts';
+import type { Comparison } from '../core/answers.ts';
 import { renderStop, type StopReport } from '../core/stops.ts';
 import { openInEditor, runInTerminal } from './editor.ts';
 import { JobPane, summarizeJobs } from './jobs.tsx';
@@ -180,6 +184,12 @@ export interface TuiInput {
     /** Why there is no agent to revise with, or null when there is one. */
     unavailable: string | null;
     propose: (change: string, item: Revisable, turns: RefineTurn[], instruction: string) => Promise<Refinement>;
+  };
+  /** Comparing a blind answer to one of the agent's questions with the agent's own. */
+  compareAnswer?: {
+    /** Why there is no agent to compare with, or null when there is one. */
+    unavailable: string | null;
+    compare: (q: Question, requirementText: string, given: string) => Promise<Comparison>;
   };
   /** The system clipboard; tests pass their own so they never touch the real one. */
   clipboard?: ClipboardPort;
@@ -2164,6 +2174,13 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
             acceptReason={loadProjectConfig(props.input.root).review.acceptReason}
             onReject={(note) => commit(decide(session()!, 'rejected', { note }))}
             onDefer={(deferReason) => commit(decide(session()!, 'deferred', { deferReason }))}
+            onAnswer={(given, comparison) => commit(answerQuestion(session()!, given, comparison))}
+            onDecideLater={() => commit(decideLater(session()!))}
+            compareAnswer={
+              props.input.compareAnswer && !props.input.compareAnswer.unavailable
+                ? (q, text, given) => props.input.compareAnswer!.compare(q, text, given)
+                : undefined
+            }
             onSkip={() => commit(skipItem(session()!))}
             onEdit={onEdit}
             onGlossary={onGlossary}

@@ -400,7 +400,7 @@ describe('the questions a formal form forced', () => {
   const SPEC = '## ADDED Requirements\n\n### Requirement: Participants\nThe system SHALL record who shares an expense.\n\n```formal\ndecision: participants_all_members = NOT participants_given\nasked: Does an empty participants list mean "everyone" or is it invalid? — It means everyone, the same as leaving participants out.\n```\n\n#### Scenario: s\n- **WHEN** a\n- **THEN** b\n';
   const [r] = parseSpecFile(SPEC, 'expenses', '/p/spec.md').requirements;
 
-  test('are each a review item, with the agent\'s answer only proposed', () => {
+  test('are each a review item, the agent\'s answer kept but not shown', () => {
     const [q] = questionsOf(r!);
     expect(q).toMatchObject({
       capability: 'questions',
@@ -408,10 +408,11 @@ describe('the questions a formal form forced', () => {
       answer: 'It means everyone, the same as leaving participants out.',
       parent: r!.id,
     });
-    expect(q!.text).toContain('Proposed answer: It means everyone');
+    // Blind: the card's text does not carry the agent's answer.
+    expect(q!.text).not.toContain('It means everyone');
   });
 
-  test('come right before their requirement, and keep the specs open until answered', () => {
+  test('come before every requirement, and keep the specs open until answered', () => {
     const items = withQuestions([r!]);
     expect(items.map((i) => i.capability)).toEqual(['questions', 'expenses']);
     const review = setState(emptyReview('c'), r!, 'accepted');

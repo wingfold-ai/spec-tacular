@@ -2381,6 +2381,13 @@ async function main(): Promise<number> {
           return assistants.refiner.propose(refineContext(root, item, args.cwd), turns, instruction);
         },
       },
+      compareAnswer: {
+        unavailable: assistants.compareAnswer ? null : assistants.advisorNote,
+        compare: async (q, text, given) => {
+          if (!assistants?.compareAnswer) throw new Error(assistants?.advisorNote ?? 'no agent to compare with');
+          return assistants.compareAnswer(q, text, given);
+        },
+      },
       artifactFile: (change, artifact) => artifactFile(adapter, statuses, change, artifact),
     });
     return 0;

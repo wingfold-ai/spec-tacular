@@ -19,7 +19,8 @@ import { exampleValues, renderExamples } from '../core/examples.ts';
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import type { Revisable } from '../core/refine.ts';
 import { isRisk, missingFields } from '../core/risks.ts';
-import { isQuestion } from '../core/questions.ts';
+import { isQuestion, type Question } from '../core/questions.ts';
+import { answerInstruction, type Comparison } from '../core/answers.ts';
 import { needsAcceptReason, quickReasons, recentReasons } from '../core/reasons.ts';
 import type { AcceptReason } from '../core/project-config.ts';
 import { lacksNegativeScenario, NO_NEGATIVE } from '../core/evidence.ts';
@@ -33,7 +34,7 @@ import { RevisePanel } from './revise.tsx';
 import { ScrollArea } from './widgets.tsx';
 
 /** A decision that needs a typed reason before it is recorded. */
-export type PromptKind = 'accept' | 'reject' | 'defer';
+export type PromptKind = 'accept' | 'reject' | 'defer' | 'answer';
 
 /** Revising a requirement with the agent: what the screen needs for it. */
 export interface RefinePort {
@@ -87,6 +88,15 @@ export interface ReviewScreenProps {
   refine?: RefinePort;
   /** Opens the glossary — what a formal form names — in $EDITOR. */
   onGlossary?: () => void;
+  /**
+   * Compares the developer's blind answer to a question with the agent's.
+   * Absent, or failing, the card shows both answers and the developer judges.
+   */
+  compareAnswer?: (q: Question, requirementText: string, given: string) => Promise<Comparison>;
+  /** Records the developer's answer to the current question, and whether it matched. */
+  onAnswer?: (given: string, comparison: { agreed: boolean; difference?: string }) => void;
+  /** `d` on a question: left for later, its requirement deferred with it. */
+  onDecideLater?: () => void;
   onMove: (delta: number) => void;
   onBack: () => void;
 }
@@ -110,6 +120,13 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const [revising, setRevising] = createSignal<{ item: Revisable; current: string; seed?: string } | null>(null);
   /** One line about what just happened, until the next key. */
   const [flash, setFlash] = createSignal<string | null>(null);
+  /** The agent is comparing the developer's answer with its own. */
+  const [comparing, setComparing] = createSignal(false);
+  /**
+   * The developer's answer and the agent's side by side, for the developer to
+   * judge: when no agent can compare them.
+   */
+  const [reveal, setReveal] = createSignal<{ q: Question; given: string } | null>(null);
   /**
    * A card is taller than the screen once a formula brings its reading,
    * matrices and flags: it scrolls, and the long parts fold to a line each
@@ -204,9 +221,65 @@ export function ReviewScreen(props: ReviewScreenProps) {
     // verify it for a deferral (problem-analysis §8). An empty line is not one.
     if (text === '') return;
     closePrompt();
+    if (kind === 'answer') return void submitAnswer(text);
     if (kind === 'accept') props.onAccept(text);
     else if (kind === 'reject') props.onReject(text);
     else props.onDefer(text);
+  };
+
+  /** The requirement a question came from, as the session has it now. */
+  const parentOf = (q: Question) => props.session.items.find((i) => i.item.id === q.parent)?.item;
+
+  /**
+   * Opens revising the question's requirement with the developer's answer
+   * as the instruction: the agent proposes, the developer reads the diff.
+   */
+  const reviseWith = (q: Question, given: string) => {
+    const parent = parentOf(q);
+    if (!parent || !isRequirement(parent)) return setFlash(`“${q.parentName}” is not in this review any more`);
+    if (!props.refine) {
+      setFlash(`Your answer differs from the agent's: edit “${q.parentName}” to follow it (E opens your editor)`);
+      return;
+    }
+    const block = props.refine.current(parent);
+    if (!block.ok) return setFlash(block.reason);
+    setRevising({ item: parent, current: block.block, seed: answerInstruction(q, given) });
+  };
+
+  /** After a blind answer: compare it with the agent's, then act on the result. */
+  const submitAnswer = async (given: string) => {
+    const current = item();
+    if (!current || !isQuestion(current.item)) return;
+    const q = current.item;
+    const parent = parentOf(q);
+    if (!props.compareAnswer || !parent) return setReveal({ q, given });
+    setComparing(true);
+    let result: Comparison;
+    try {
+      result = await props.compareAnswer(q, parent.text, given);
+    } catch {
+      setComparing(false);
+      return setReveal({ q, given });
+    } finally {
+      setComparing(false);
+    }
+    props.onAnswer?.(given, { agreed: result.same, ...(result.difference ? { difference: result.difference } : {}) });
+    if (result.same) {
+      setFlash(`Same as the agent's answer (“${q.answer}”): “${q.parentName}” stays as written`);
+      return;
+    }
+    reviseWith(q, given);
+    setFlash(`The agent had assumed “${q.answer}”${result.difference ? ` — ${result.difference}` : ''}. enter has it revise “${q.parentName}” with your answer`);
+  };
+
+  /** Without an agent to compare: the developer judges both answers. */
+  const judge = (agreed: boolean) => {
+    const shown = reveal();
+    if (!shown) return;
+    setReveal(null);
+    props.onAnswer?.(shown.given, { agreed });
+    if (agreed) setFlash(`“${shown.q.parentName}” stays as written`);
+    else reviseWith(shown.q, shown.given);
   };
 
   /** Tab: the next quick pick, into the line, to send or to edit. */
@@ -231,18 +304,10 @@ export function ReviewScreen(props: ReviewScreenProps) {
     const current = item();
     if (!current) return;
     if (!props.refine) return props.onEdit();
-    // A question is answered by revising the requirement that asked it.
+    // Answered blind first: revising it now would show the requirement,
+    // and with it the agent's answer.
     if (isQuestion(current.item)) {
-      const q = current.item;
-      const parent = props.session.items.find((i) => i.item.id === q.parent)?.item;
-      if (!parent || !isRequirement(parent)) return setFlash(`“${q.parentName}” is not in this review any more`);
-      const block = props.refine.current(parent);
-      if (!block.ok) return setFlash(block.reason);
-      setRevising({
-        item: parent,
-        current: block.block,
-        seed: `The answer to “${q.question}” is: `,
-      });
+      setFlash('Answer it first (a): if your answer differs from the agent\'s, its requirement is revised with yours');
       return;
     }
     if (!isRequirement(current.item) && !isRisk(current.item)) {
@@ -269,6 +334,14 @@ export function ReviewScreen(props: ReviewScreenProps) {
   useKeyboard((key) => {
     // The revise panel has the keyboard while it is open.
     if (revising()) return;
+    // Nothing to decide while the agent compares: the next card waits for it.
+    if (comparing()) return;
+    if (reveal()) {
+      if (key.name === 'a') judge(true);
+      else if (key.name === 'r') judge(false);
+      else if (isCancel(key)) setReveal(null);
+      return;
+    }
     setFlash(null);
 
     if (marking()) {
@@ -307,9 +380,15 @@ export function ReviewScreen(props: ReviewScreenProps) {
     if (key.ctrl) return;
 
     switch (key.name) {
-      case 'a': return accept();
-      case 'x': return setPrompt('reject');
-      case 'd': return setPrompt('defer');
+      case 'a':
+        if (item() && isQuestion(item()!.item)) return setPrompt('answer');
+        return accept();
+      case 'x':
+        if (item() && isQuestion(item()!.item)) return setFlash('A question is answered (a) or left for later (d)');
+        return setPrompt('reject');
+      case 'd':
+        if (item() && isQuestion(item()!.item)) return props.onDecideLater?.();
+        return setPrompt('defer');
       case 's': return props.onSkip();
       // What revising was, before `r` meant it everywhere.
       case 'e': return openRevise();
@@ -402,7 +481,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
 
           <Show when={isQuestion(item()!.item)}>
             <text style={{ fg: THEME.accent2 }}>
-              {'  The agent answered this to write the formula. a — that is the answer · r — give yours: its requirement is revised with it'}
+              {'  a answer it · d leave it for later: its requirement is deferred with it'}
             </text>
             <text>{' '}</text>
           </Show>
@@ -500,11 +579,27 @@ export function ReviewScreen(props: ReviewScreenProps) {
         </text>
       </box>
 
+      <Show when={comparing() && !revising()}>
+        <box style={{ paddingLeft: 1, paddingRight: 1 }}>
+          <text style={{ fg: THEME.accent2 }}>Comparing your answer with the agent's…</text>
+        </box>
+      </Show>
+
+      <Show when={reveal() && !revising()}>
+        <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
+          <text style={{ fg: THEME.text }}>{`Your answer: ${reveal()!.given}`}</text>
+          <text style={{ fg: THEME.text }}>{`The agent had assumed: ${reveal()!.q.answer || '(no answer)'}`}</text>
+          <text style={{ fg: THEME.dim }}>
+            {`a the same — “${reveal()!.q.parentName}” stays · r different — revise it with your answer · esc back`}
+          </text>
+        </box>
+      </Show>
+
       {/* Prompt, help, or the key hints — one at a time */}
       <Show when={prompt() && !revising()}>
         <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
-          <text style={{ fg: prompt() === 'accept' ? THEME.ok : THEME.warn }}>
-            {prompt() === 'accept' ? (noun() === 'decision' ? 'Why take this decision?' : 'What did you check?') : prompt() === 'reject' ? 'Why reject?' : 'What would verify it?'}
+          <text style={{ fg: prompt() === 'accept' || prompt() === 'answer' ? THEME.ok : THEME.warn }}>
+            {prompt() === 'answer' ? 'Your answer?' : prompt() === 'accept' ? (noun() === 'decision' ? 'Why take this decision?' : 'What did you check?') : prompt() === 'reject' ? 'Why reject?' : 'What would verify it?'}
           </text>
           <text style={{ fg: THEME.text }}>{withCursor(draft(), line.cursor(), '_')}</text>
           <Show when={picks().length > 0}>
@@ -530,6 +625,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
         <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
           <text style={{ fg: THEME.text }}>{`a accept${{ always: ' (asks what you checked)', decisions: ' (a design decision asks why)', never: '' }[props.acceptReason ?? 'decisions']} · x reject (asks why) · d defer (asks what would verify it)`}</text>
           <text style={{ fg: THEME.text }}>in a reason: tab a quick pick from the card · ↑/↓ a reason given earlier · enter records it</text>
+          <text style={{ fg: THEME.text }}>a question: a answer it blind; the agent compares, and revises its requirement where you differ · d leave it for later</text>
           <text style={{ fg: THEME.text }}>r revise with AI: say what should change, see the diff, accept or ask again</text>
           <text style={{ fg: THEME.text }}>E or ctrl+e edit in $EDITOR · y copy it · s skip · n/p move · q back</text>
           <text style={{ fg: THEME.text }}>pgdn/pgup or the wheel scroll a long card · t shows its matrices · f all specificity flags · g the glossary</text>
@@ -537,10 +633,12 @@ export function ReviewScreen(props: ReviewScreenProps) {
         </box>
       </Show>
 
-      <Show when={!revising() && !prompt() && !marking() && !help()}>
+      <Show when={!revising() && !prompt() && !marking() && !help() && !comparing() && !reveal()}>
         <box style={{ paddingLeft: 1, paddingRight: 1 }}>
           <text style={{ fg: THEME.dim }}>
-            {props.promotable
+            {noun() === 'question'
+              ? 'a answer it · d leave it for later · s skip · n/p move · ? help · q back'
+              : props.promotable
               ? 'a accept · r revise with AI · x reject · ctrl+e editor · p promote to ADR · s skip · ? help · q back'
               : findings().length > 0
                 ? 'a accept · r revise with AI · x reject · d defer · ctrl+e editor · m mark example · s skip · ? help · q back'

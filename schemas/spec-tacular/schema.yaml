@@ -104,6 +104,23 @@ artifacts:
       design begins. Keep each one independently reviewable: one requirement,
       one behaviour.
 
+      OPEN QUESTIONS. Writing a requirement forces decisions the brief, the
+      ground rules and the proposal do not settle: does an empty list mean
+      everyone or is it refused? how is a third of a cent rounded? Record
+      every one you answered yourself, in any requirement, formal or not:
+      in a formal form as an `asked:` line (see below), in a prose
+      requirement as a line of its own after the normative text:
+
+          **Asked:** <question> — <your answer>
+
+      The developer answers each question blind, before reading any
+      requirement, without seeing your answer or the requirement that asked
+      it. So write the question to stand on its own: name the situation it is
+      about ("an expense recorded without participants"), and never hint at
+      an answer. Propose the answer that refuses or limits rather than the
+      one that silently does more, put it into the prose and the scenarios
+      as well, and never write a question that is already settled.
+
       FORMAL FORMS. Where a requirement turns on a decision or on timing, add
       its formal form after the normative text, before the scenarios — this
       is what its tests are derived from:
@@ -127,13 +144,11 @@ artifacts:
       - `asked: <question> — <answer>`: every question formalizing forced you
         to answer that the brief, the ground rules and the proposal do not
         already settle ("promptly" — within how long? an empty list — every
-        member, or refused?). Your answer is a proposal: the developer is
-        asked each one in the review, before the requirement, and may answer
-        differently. So propose the answer that refuses or limits rather
-        than the one that silently does more, and never write an `asked:`
-        line for what is already settled. Put each answer into the prose as
-        well: the prose is what the specs promise; the formula must say the
-        same, never more.
+        member, or refused?), written as OPEN QUESTIONS above says. Your
+        answer is a proposal: the developer answers each question blind, and
+        where they answer differently the requirement is revised with theirs.
+        Put each answer into the prose as well: the prose is what the specs
+        promise; the formula must say the same, never more.
 
       A formal form never replaces scenarios. Every case the formula
       distinguishes that a reader would ask about — the empty, the missing,

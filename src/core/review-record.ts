@@ -85,6 +85,24 @@ export function renderReviewRecord(queue: ChangeReviewQueue, extras: RecordExtra
   section('Deferred', deferred, (r) => (r.review.deferReason ? `waits for: ${oneLine(r.review.deferReason)}` : ''));
   section('Not decided yet', pending, (r) => (r.drifted ? 'changed since it was reviewed' : ''));
 
+  // The agent's open questions as the developer answered them, without
+  // seeing the agent's answer: over time, how often it silently decides
+  // differently from the developer.
+  const answers = Object.values(queue.review.answers ?? {}).sort((a, b) => a.at.localeCompare(b.at));
+  if (answers.length > 0) {
+    lines.push('## Questions answered blind', '');
+    for (const a of answers) {
+      const outcome = a.later
+        ? 'left for later; the requirement is deferred'
+        : a.agreed
+          ? 'the same; the requirement stays'
+          : `different${a.difference ? ` (${oneLine(a.difference)})` : ''}; the requirement is revised`;
+      const given = a.later ? '' : ` · you: ${oneLine(a.given ?? '')}`;
+      lines.push(`- On “${a.requirement}”: ${oneLine(a.question)}${given} · agent: ${oneLine(a.agent || '(none)')} — ${outcome} (${day(a.at)})`);
+    }
+    lines.push('');
+  }
+
   const allowed = [...(extras.allowed ?? [])].sort((a, b) => a.component.localeCompare(b.component));
   if (allowed.length > 0) {
     lines.push('## Surviving mutants allowed', '');
