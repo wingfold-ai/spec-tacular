@@ -86,14 +86,9 @@ describe('a question on the review screen', () => {
     expect(ui.frame()).toContain('The answer to “Does an empty participants list mean "everyone" or is it invalid?” is:');
   });
 
-  test('a accepts the proposed answer, with a reason, and moves on to the requirement', async () => {
+  test('a accepts the proposed answer and moves on to the requirement', async () => {
     const ui = await mount();
     await ui.press('a');
-    expect(ui.frame()).toContain('What did you check?');
-    // Tab offers the card's quick pick; it is never filled in by itself.
-    expect(ui.frame()).toContain('tab: my answer is the same');
-    await ui.press('TAB', 'RETURN');
     expect(ui.frame()).toContain('Requirement: Participants default to every member');
-    expect(ui.session().items[0]!.review.note).toBe('my answer is the same');
   });
 });

@@ -20,7 +20,8 @@ import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import type { Revisable } from '../core/refine.ts';
 import { isRisk, missingFields } from '../core/risks.ts';
 import { isQuestion } from '../core/questions.ts';
-import { quickReasons, recentReasons } from '../core/reasons.ts';
+import { needsAcceptReason, quickReasons, recentReasons } from '../core/reasons.ts';
+import type { AcceptReason } from '../core/project-config.ts';
 import { lacksNegativeScenario, NO_NEGATIVE } from '../core/evidence.ts';
 import { formalLines, type FormalView } from '../core/formal/formal.ts';
 import type { RefineTurn, Refinement } from '../core/refine.ts';
@@ -70,13 +71,13 @@ export interface ReviewScreenProps {
   onPromote?: () => void;
   /** Whether the current item is a promotable design decision. */
   promotable?: boolean;
-  /** Records an acceptance, with what the reviewer checked or relied on. */
+  /** Records an acceptance, with why where one was asked for, else ''. */
   onAccept: (reason: string) => void;
   /**
-   * Whether `a` asks for a reason (the default) or accepts at once, for a
-   * project that opted out in spec-tacular/config.yaml.
+   * When `a` asks why (spec-tacular/config.yaml): on a design decision only
+   * (the default), on every item, or never.
    */
-  acceptReason?: 'required' | 'optional';
+  acceptReason?: AcceptReason;
   onReject: (note: string) => void;
   onDefer: (reason: string) => void;
   onSkip: () => void;
@@ -188,7 +189,9 @@ export function ReviewScreen(props: ReviewScreenProps) {
   };
 
   const accept = () => {
-    if (props.acceptReason === 'optional') return props.onAccept('');
+    const current = item();
+    if (!current) return;
+    if (!needsAcceptReason(current.item, props.acceptReason ?? 'decisions')) return props.onAccept('');
     setPrompt('accept');
   };
 
@@ -501,7 +504,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
       <Show when={prompt() && !revising()}>
         <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
           <text style={{ fg: prompt() === 'accept' ? THEME.ok : THEME.warn }}>
-            {prompt() === 'accept' ? 'What did you check?' : prompt() === 'reject' ? 'Why reject?' : 'What would verify it?'}
+            {prompt() === 'accept' ? (noun() === 'decision' ? 'Why take this decision?' : 'What did you check?') : prompt() === 'reject' ? 'Why reject?' : 'What would verify it?'}
           </text>
           <text style={{ fg: THEME.text }}>{withCursor(draft(), line.cursor(), '_')}</text>
           <Show when={picks().length > 0}>
@@ -525,7 +528,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
 
       <Show when={!revising() && !prompt() && !marking() && help()}>
         <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
-          <text style={{ fg: THEME.text }}>{props.acceptReason === 'optional' ? 'a accept · x reject (asks why) · d defer (asks what would verify it)' : 'a accept (asks what you checked) · x reject (asks why) · d defer (asks what would verify it)'}</text>
+          <text style={{ fg: THEME.text }}>{`a accept${{ always: ' (asks what you checked)', decisions: ' (a design decision asks why)', never: '' }[props.acceptReason ?? 'decisions']} · x reject (asks why) · d defer (asks what would verify it)`}</text>
           <text style={{ fg: THEME.text }}>in a reason: tab a quick pick from the card · ↑/↓ a reason given earlier · enter records it</text>
           <text style={{ fg: THEME.text }}>r revise with AI: say what should change, see the diff, accept or ask again</text>
           <text style={{ fg: THEME.text }}>E or ctrl+e edit in $EDITOR · y copy it · s skip · n/p move · q back</text>

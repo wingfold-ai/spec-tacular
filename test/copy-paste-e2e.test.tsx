@@ -126,9 +126,7 @@ describe('revising a requirement from the review', () => {
     expect(ui.warmed).toContain('review');
 
     await ui.press('n');
-    await ui.press('a'); // accept "Remember me", saying what was checked
-    await ui.type('scenario Back shows it');
-    await ui.press('return');
+    await ui.press('a'); // accept "Remember me"
     await ui.press('r'); // back on the first, the one still open: revise it
     await ui.type('make the timeout configurable');
     await ui.press('return');
@@ -140,7 +138,6 @@ describe('revising a requirement from the review', () => {
     const last = saved.at(-1)!;
     expect(last.requirements['auth#session-timeout']?.state).toBe('pending');
     expect(last.requirements['auth#remember-me']?.state).toBe('accepted');
-    expect(last.requirements['auth#remember-me']?.note).toBe('scenario Back shows it');
     expect(last.cursor).toBe('auth#session-timeout');
   });
 });

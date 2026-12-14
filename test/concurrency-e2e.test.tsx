@@ -72,11 +72,8 @@ describe('reviewing while a job runs', () => {
     await setup.flush();
     renderers.push({ destroy: () => setup.renderer.destroy() });
 
-    for (const _ of [1, 2]) {
-      await setup.mockInput.pressKey('a');
-      for (const ch of 'checked') await setup.mockInput.pressKey(ch);
-      await setup.mockInput.pressKey('RETURN');
-    }
+    await setup.mockInput.pressKey('a');
+    await setup.mockInput.pressKey('a');
     await setup.flush();
 
     expect(session().summary).toMatchObject({ accepted: 2, complete: true });

@@ -4,7 +4,7 @@
  * missing or unreadable file means the defaults.
  *
  *   review:
- *     accept-reason: required   # or optional
+ *     accept-reason: decisions   # or: always, never
  *
  * Settings that belong to one developer's machine (the agent, its model) stay
  * in flags and environment variables.
@@ -14,18 +14,24 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
+/**
+ * When accepting in the review asks for a reason. Rejecting and deferring
+ * always do.
+ *
+ * - `decisions` (default): only a design decision. It is a choice the
+ *   project lives with, and the record should say why it was taken; a
+ *   requirement is accepted on one key.
+ * - `always`: every accepted item, for teams that want the record to show
+ *   what was checked for each one.
+ * - `never`: no accept asks.
+ */
+export type AcceptReason = 'decisions' | 'always' | 'never';
+
 export interface ProjectConfig {
-  review: {
-    /**
-     * Whether accepting in the review asks for a reason. Required by default:
-     * every human decision carries one (issue #73). `optional` accepts on `a`
-     * alone, for teams that decided against it.
-     */
-    acceptReason: 'required' | 'optional';
-  };
+  review: { acceptReason: AcceptReason };
 }
 
-export const DEFAULT_CONFIG: ProjectConfig = { review: { acceptReason: 'required' } };
+export const DEFAULT_CONFIG: ProjectConfig = { review: { acceptReason: 'decisions' } };
 
 export function projectConfigPath(projectRoot: string): string {
   return join(projectRoot, 'spec-tacular', 'config.yaml');
@@ -38,20 +44,19 @@ export function loadProjectConfig(projectRoot: string): ProjectConfig {
   } catch {
     return DEFAULT_CONFIG;
   }
-  const review = (raw as { review?: Record<string, unknown> } | null)?.review;
-  // Anything but an explicit `optional` keeps the default: a typo must not
-  // quietly switch reasons off.
-  const acceptReason = review?.['accept-reason'] === 'optional' ? 'optional' : 'required';
+  const value = (raw as { review?: Record<string, unknown> } | null)?.review?.['accept-reason'];
+  // An unknown value keeps the default rather than guessing what was meant.
+  const acceptReason: AcceptReason = value === 'always' || value === 'never' ? value : 'decisions';
   return { review: { acceptReason } };
 }
 
 /**
- * Why an acceptance outside the review screen (a CLI batch, say) cannot be
- * recorded with `reason`, or null when it can: a reason is given, or the
- * project made accept reasons optional.
+ * Why accepting harness bindings from a shell cannot be recorded with
+ * `reason`, or null when it can: a binding is not a design decision, so it
+ * needs a reason only where the project asks for one on every accept.
  */
 export function missingAcceptReason(projectRoot: string, reason: string | undefined): string | null {
   if ((reason ?? '').trim() !== '') return null;
-  if (loadProjectConfig(projectRoot).review.acceptReason === 'optional') return null;
-  return 'Say what you checked: --reason "…". Every acceptance carries its reason (spec-tacular/config.yaml can make it optional).';
+  if (loadProjectConfig(projectRoot).review.acceptReason !== 'always') return null;
+  return 'Say what you checked: --reason "…". This project asks for a reason with every acceptance (review.accept-reason: always in spec-tacular/config.yaml).';
 }

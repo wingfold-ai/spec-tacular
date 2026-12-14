@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 /** Mounts the screen wired to a real session, as the app wires it. */
-async function mount(options: { acceptReason?: 'required' | 'optional' } = {}) {
+async function mount(options: { acceptReason?: 'decisions' | 'always' | 'never' } = {}) {
   const [session, setSession] = createSignal<ReviewSession>(
     openSession('c', requirements(), emptyReview('c')),
   );
@@ -105,18 +105,13 @@ describe('review screen', () => {
     expect(ui.frame()).toContain('0 accepted · 2 pending');
   });
 
-  test('a asks what you checked, then accepts and advances to the next requirement', async () => {
+  test('a accepts a requirement on one key and advances to the next', async () => {
     const ui = await mount();
     await ui.press('a');
-    expect(ui.frame()).toContain('What did you check?');
-    // Nothing is decided until the reason is given.
-    expect(ui.session().items[0]!.state).toBe('pending');
 
-    await ui.type('the negative case is scenario 2');
-    await ui.press('RETURN');
-
+    // By default only a design decision asks why; a requirement does not.
+    expect(ui.frame()).not.toContain('What did you check?');
     expect(ui.session().items[0]!.state).toBe('accepted');
-    expect(ui.session().items[0]!.review.note).toBe('the negative case is scenario 2');
     const frame = ui.frame();
     expect(frame).toContain('Requirement: Export data');
     expect(frame).toContain('requirement 2 of 2');
@@ -154,8 +149,21 @@ describe('review screen', () => {
     expect(ui.frame()).toContain('1 rejected');
   });
 
+  test('with accept-reason: always, a asks what you checked and records it', async () => {
+    const ui = await mount({ acceptReason: 'always' });
+    await ui.press('a');
+    expect(ui.frame()).toContain('What did you check?');
+    // Nothing is decided until the reason is given.
+    expect(ui.session().items[0]!.state).toBe('pending');
+
+    await ui.type('the negative case is scenario 2');
+    await ui.press('RETURN');
+    expect(ui.session().items[0]!.state).toBe('accepted');
+    expect(ui.session().items[0]!.review.note).toBe('the negative case is scenario 2');
+  });
+
   test('an empty reason accepts nothing: enter on an empty line is refused', async () => {
-    const ui = await mount();
+    const ui = await mount({ acceptReason: 'always' });
     await ui.press('a');
     expect(ui.frame()).toContain('a reason is required');
     await ui.press('RETURN');
@@ -175,7 +183,7 @@ describe('review screen', () => {
   });
 
   test('tab offers quick picks from the card, never pre-filled', async () => {
-    const ui = await mount();
+    const ui = await mount({ acceptReason: 'always' });
     await ui.press('a');
     const frame = ui.frame();
     expect(frame).toMatch(/tab: scenario “[^”]+” shows it/);
@@ -190,7 +198,7 @@ describe('review screen', () => {
   });
 
   test('↑ recalls a reason given earlier in this review', async () => {
-    const ui = await mount();
+    const ui = await mount({ acceptReason: 'always' });
     await ui.press('a');
     await ui.type('checked against ADR-0003');
     await ui.press('RETURN');
@@ -203,8 +211,8 @@ describe('review screen', () => {
     expect(ui.session().items[1]!.review.note).toBe('checked against ADR-0003');
   });
 
-  test('a project that opted out accepts on a alone', async () => {
-    const ui = await mount({ acceptReason: 'optional' });
+  test('with accept-reason: never, nothing asks on accept', async () => {
+    const ui = await mount({ acceptReason: 'never' });
     await ui.press('a');
     expect(ui.frame()).not.toContain('What did you check?');
     expect(ui.session().items[0]!.state).toBe('accepted');

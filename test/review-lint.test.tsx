@@ -81,7 +81,7 @@ describe('findings in review', () => {
 
   test('a finding never blocks acceptance — the linter is advisory', async () => {
     const ui = await mount();
-    await ui.press('a', ...'the value is the contract', 'RETURN');
+    await ui.press('a');
     expect(ui.session().items[0]!.state).toBe('accepted');
   });
 });

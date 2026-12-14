@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadProjectConfig, missingAcceptReason } from '../src/core/project-config.ts';
-import { quickReasons, recentReasons } from '../src/core/reasons.ts';
+import { needsAcceptReason, quickReasons, recentReasons } from '../src/core/reasons.ts';
 import { parseSpecFile, type ReviewItem } from '../src/core/requirements.ts';
 import { emptyReview, setState } from '../src/core/review.ts';
 
@@ -46,9 +46,9 @@ describe('quick picks for a reason', () => {
     for (const pick of quickReasons(own!)) expect(pick).not.toMatch(/looks good|lgtm|fine/i);
   });
 
-  test('a design decision or ground rule gets one of its own', () => {
+  test('a design decision gets picks of its own', () => {
     const decision = { id: 'design#x', capability: 'design', name: 'X', text: 'x', hash: 'h', file: 'design.md', line: 1 } as ReviewItem;
-    expect(quickReasons(decision)).toEqual(['fits the ground rules']);
+    expect(quickReasons(decision)).toEqual(['fits the ground rules', 'serves the accepted requirements']);
   });
 });
 
@@ -65,36 +65,49 @@ describe('earlier reasons', () => {
   });
 });
 
+describe('when accepting asks why', () => {
+  const decision = { id: 'design#x', capability: 'design', name: 'X', text: 'x', hash: 'h', file: 'design.md', line: 1 } as ReviewItem;
+  test('by default a design decision only; always every item; never none', () => {
+    const [own] = items();
+    expect(needsAcceptReason(own!, 'decisions')).toBe(false);
+    expect(needsAcceptReason(decision, 'decisions')).toBe(true);
+    expect(needsAcceptReason(own!, 'always')).toBe(true);
+    expect(needsAcceptReason(decision, 'never')).toBe(false);
+  });
+});
+
 describe('spec-tacular/config.yaml', () => {
   const write = (r: string, text: string) => {
     mkdirSync(join(r, 'spec-tacular'), { recursive: true });
     writeFileSync(join(r, 'spec-tacular', 'config.yaml'), text);
   };
 
-  test('accept reasons are required unless the project opts out', () => {
-    expect(loadProjectConfig(root()).review.acceptReason).toBe('required');
+  test('accepting asks why for design decisions unless the project says otherwise', () => {
+    expect(loadProjectConfig(root()).review.acceptReason).toBe('decisions');
     const r = root();
-    write(r, 'review:\n  accept-reason: optional\n');
-    expect(loadProjectConfig(r).review.acceptReason).toBe('optional');
+    write(r, 'review:\n  accept-reason: always\n');
+    expect(loadProjectConfig(r).review.acceptReason).toBe('always');
+    write(r, 'review:\n  accept-reason: never\n');
+    expect(loadProjectConfig(r).review.acceptReason).toBe('never');
   });
 
-  test('a typo or an unreadable file keeps reasons required', () => {
+  test('a typo or an unreadable file keeps the default', () => {
     const r = root();
-    write(r, 'review:\n  accept-reason: optinal\n');
-    expect(loadProjectConfig(r).review.acceptReason).toBe('required');
+    write(r, 'review:\n  accept-reason: allways\n');
+    expect(loadProjectConfig(r).review.acceptReason).toBe('decisions');
     write(r, ': not yaml [');
-    expect(loadProjectConfig(r).review.acceptReason).toBe('required');
+    expect(loadProjectConfig(r).review.acceptReason).toBe('decisions');
   });
 });
 
-describe('accepting outside the review screen', () => {
-  test('needs a reason, as the review does, unless the project opted out', () => {
+describe('accepting harness bindings from a shell', () => {
+  test('needs --reason only where the project asks for one on every accept', () => {
     const r = root();
+    expect(missingAcceptReason(r, undefined)).toBeNull();
+    mkdirSync(join(r, 'spec-tacular'), { recursive: true });
+    writeFileSync(join(r, 'spec-tacular', 'config.yaml'), 'review:\n  accept-reason: always\n');
     expect(missingAcceptReason(r, undefined)).toContain('--reason');
     expect(missingAcceptReason(r, '  ')).toContain('--reason');
     expect(missingAcceptReason(r, 'read each binding against the glossary')).toBeNull();
-    mkdirSync(join(r, 'spec-tacular'), { recursive: true });
-    writeFileSync(join(r, 'spec-tacular', 'config.yaml'), 'review:\n  accept-reason: optional\n');
-    expect(missingAcceptReason(r, undefined)).toBeNull();
   });
 });

@@ -156,8 +156,12 @@ describe('promoting from the review screen', () => {
     expect(ui.frame()).not.toContain('no scenarios');
 
     await ui.press('a');
+    // A design decision asks why it is taken; tab offers a pick from the card.
+    expect(ui.frame()).toContain('Why take this decision?');
+    expect(ui.session().summary.accepted).toBe(0);
     await ui.press('TAB');
     await ui.press('RETURN');
     expect(ui.session().summary.accepted).toBe(1);
+    expect(ui.session().items[0]!.review.note).toBe('fits the ground rules');
   });
 });
