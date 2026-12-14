@@ -82,8 +82,9 @@ export function setProjectSchema(projectRoot: string, schema: string): boolean {
 }
 
 /**
- * What of `.spec-tacular/` belongs in git: the review decisions and the
- * surviving mutants a developer allowed, with their reasons. Everything else
+ * What of `.spec-tacular/` belongs in git: the review decisions, the
+ * cross-check's findings they were made with, and the surviving mutants a
+ * developer allowed, with their reasons. Everything else
  * there is this machine's state — jobs, usage, sessions, test reports, the
  * evidence log (summarised in each change's review record instead).
  */
@@ -94,6 +95,8 @@ export const STATE_GITIGNORE = withMarker(
     '!.gitignore',
     '!review/',
     '!review/*.json',
+    '!crosscheck/',
+    '!crosscheck/*.json',
     '!harness/',
     '!harness/*.allowed.json',
     '',
@@ -101,14 +104,34 @@ export const STATE_GITIGNORE = withMarker(
   'yaml',
 );
 
+/** What earlier versions wrote: a file still reading exactly so is upgraded. */
+const EARLIER_STATE_GITIGNORES = [
+  withMarker(
+    [
+      "# This machine's state, kept out of git. Kept in: what a person decided.",
+      '*',
+      '!.gitignore',
+      '!review/',
+      '!review/*.json',
+      '!harness/',
+      '!harness/*.allowed.json',
+      '',
+    ].join('\n'),
+    'yaml',
+  ),
+];
+
 export function stateGitignorePath(projectRoot: string): string {
   return join(projectRoot, '.spec-tacular', '.gitignore');
 }
 
-/** Writes `.spec-tacular/.gitignore` unless there is one: a project's own is kept. */
+/**
+ * Writes `.spec-tacular/.gitignore` unless there is one: a project's own is
+ * kept. One an earlier version wrote, never edited since, is brought up to date.
+ */
 export function writeStateGitignore(projectRoot: string): boolean {
   const path = stateGitignorePath(projectRoot);
-  if (existsSync(path)) return false;
+  if (existsSync(path) && !EARLIER_STATE_GITIGNORES.includes(readFileSync(path, 'utf8'))) return false;
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, STATE_GITIGNORE, 'utf8');
   return true;

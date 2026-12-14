@@ -21,6 +21,7 @@ import type { Revisable } from '../core/refine.ts';
 import { isRisk, missingFields } from '../core/risks.ts';
 import { isQuestion, type Question } from '../core/questions.ts';
 import { answerInstruction, type Comparison } from '../core/answers.ts';
+import { FINDING_LABEL, type CrossFinding } from '../core/crosscheck.ts';
 import { needsAcceptReason, quickReasons, recentReasons } from '../core/reasons.ts';
 import type { AcceptReason } from '../core/project-config.ts';
 import { lacksNegativeScenario, NO_NEGATIVE } from '../core/evidence.ts';
@@ -64,6 +65,21 @@ export interface ReviewScreenProps {
   session: ReviewSession;
   /** Concreteness findings for the current requirement. Advisory, never blocking. */
   findings?: Finding[];
+  /** A message from outside the screen (a background check that finished), shown like a flash. */
+  notice?: { text: string; at: number } | null;
+  /**
+   * The cross-check of the current requirement against the ground rules,
+   * ADRs, existing specs and proposal: whether it ran, and what it found.
+   * Evidence, never blocking.
+   */
+  crossCheck?: {
+    state: 'running' | 'done' | 'failed' | 'off';
+    /** Null while this text has not been checked. */
+    findings: CrossFinding[] | null;
+    /** Its untraced rules are questions of the blind round. */
+    asks: boolean;
+    reason?: string;
+  };
   /** Its formal form read back and checked, or the words it leaves vague. */
   formal?: FormalView | null;
   /** Marks a flagged value as an illustration rather than a contract. */
@@ -123,6 +139,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const [revising, setRevising] = createSignal<{ item: Revisable; current: string; seed?: string } | null>(null);
   /** One line about what just happened, until the next key. */
   const [flash, setFlash] = createSignal<string | null>(null);
+  createEffect(on(() => props.notice, (n) => n && setFlash(n.text), { defer: true }));
   /** The agent is comparing the developer's answer with its own. */
   const [comparing, setComparing] = createSignal(false);
   /**
@@ -561,6 +578,59 @@ export function ReviewScreen(props: ReviewScreenProps) {
               <text style={{ fg: THEME.dim }}>
                 {`  … ${findings().length - FLAGS_SHOWN} more specificity flags · f shows them`}
               </text>
+            </Show>
+            <text>{' '}</text>
+          </Show>
+
+          {/* The cross-check: evidence from the project's own documents */}
+          <Show when={props.crossCheck}>
+            <Show
+              when={props.crossCheck!.findings}
+              fallback={
+                <text style={{ fg: THEME.dim }}>
+                  {props.crossCheck!.state === 'running'
+                    ? '  cross-check against the ground rules, ADRs, specs and proposal: running…'
+                    : props.crossCheck!.state === 'off'
+                      ? `  cross-check: not run (${props.crossCheck!.reason ?? 'no agent'})`
+                      : props.crossCheck!.state === 'failed'
+                        ? `  cross-check: failed (${props.crossCheck!.reason ?? 'unknown'})`
+                        : '  cross-check: not run for this text yet'}
+                </text>
+              }
+            >
+              <Show
+                when={props.crossCheck!.findings!.length > 0}
+                fallback={
+                  <text style={{ fg: THEME.dim }}>
+                    {'  cross-check: nothing found against the ground rules, ADRs, specs and proposal (not a verdict)'}
+                  </text>
+                }
+              >
+                <text style={{ fg: THEME.accent2 }}>{'  cross-check:'}</text>
+                <For each={props.crossCheck!.findings!}>
+                  {(f) => (
+                    <box style={{ flexDirection: 'column' }}>
+                      <text style={{ fg: THEME.warn }}>
+                        {f.kind === 'untraced'
+                          ? `  ! ${FINDING_LABEL[f.kind]}${props.crossCheck!.asks ? ' — asked in the questions round' : ''}`
+                          : `  ! ${FINDING_LABEL[f.kind]} ${f.source}`}
+                      </text>
+                      <Show when={f.quote}>
+                        <text style={{ fg: THEME.text }}>{`      here:   “${f.quote}”`}</text>
+                      </Show>
+                      <Show when={f.passage}>
+                        <text style={{ fg: THEME.text }}>{`      ${f.source}: “${f.passage}”`}</text>
+                      </Show>
+                      <Show when={f.kind === 'untraced' && f.question && !props.crossCheck!.asks}>
+                        <text style={{ fg: THEME.text }}>{`      ${f.question} — assumed: ${f.answer || '(not said)'}`}</text>
+                      </Show>
+                      <Show when={f.note}>
+                        <text style={{ fg: THEME.dim }}>{`      ${f.note}`}</text>
+                      </Show>
+                    </box>
+                  )}
+                </For>
+              </Show>
             </Show>
             <text>{' '}</text>
           </Show>

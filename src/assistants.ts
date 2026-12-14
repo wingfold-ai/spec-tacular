@@ -17,6 +17,7 @@ import { REFINE_SCHEMA, RequirementRefiner } from './core/refine.ts';
 import { AnswerRefiner } from './core/refine-answer.ts';
 import { buildComparePrompt, COMPARE_SCHEMA, parseComparison, type Comparison } from './core/answers.ts';
 import type { Question } from './core/questions.ts';
+import { CROSS_CHECK_SCHEMA } from './core/crosscheck.ts';
 import type { StructuredMode } from './agent/driver.ts';
 import type { Usage } from './core/usage.ts';
 import type { VisionPort } from './tui/app.tsx';
@@ -44,6 +45,11 @@ export interface Assistants {
    * with the answer the agent assumed. Null without a model.
    */
   compareAnswer: ((q: Question, requirementText: string, given: string) => Promise<Comparison>) | null;
+  /**
+   * Sends a cross-check prompt (core/crosscheck.ts) and returns the raw
+   * reply. Null without a model.
+   */
+  crossCheck: ((prompt: string) => Promise<unknown>) | null;
   /**
    * Starts — and primes — the sessions a screen is about to need, while the
    * developer reads it. Never waits, never shows, and does nothing at all
@@ -136,6 +142,11 @@ export function createAssistants(options: {
     refiner: unavailable ? null : new RequirementRefiner(askIn('think')),
     // The same conversation as revising a requirement: wording, nothing to look up.
     answerRefiner: unavailable ? null : new AnswerRefiner(askIn('think')),
+    // A careful comparison against the project's own documents, all in the
+    // prompt: thinking, no lookups.
+    crossCheck: unavailable
+      ? null
+      : (prompt) => sessions().ask(prompt, CROSS_CHECK_SCHEMA, { mode: 'think', timeoutMs: 300_000 }),
     // A yes or no with a sentence: quick, and nothing to look up.
     compareAnswer: unavailable
       ? null

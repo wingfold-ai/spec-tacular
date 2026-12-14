@@ -213,11 +213,27 @@ describe('what is committed', () => {
     };
     expect(ignored('.spec-tacular/review/add-x.json')).toBe(false);
     expect(ignored('.spec-tacular/harness/expenses.allowed.json')).toBe(false);
+    // The cross-check's findings: the evidence the decisions were made with.
+    expect(ignored('.spec-tacular/crosscheck/add-x.json')).toBe(false);
     expect(ignored('.spec-tacular/harness/expenses.json')).toBe(true);
     expect(ignored('.spec-tacular/usage.jsonl')).toBe(true);
     expect(ignored('.spec-tacular/evidence/add-x.jsonl')).toBe(true);
     expect(ignored('.spec-tacular/jobs/1.json')).toBe(true);
     expect(ignoredRecords(root)).toEqual([]);
+  });
+
+  test('a .gitignore an earlier version wrote is brought up to date; an edited one is kept', () => {
+    const root = tempRoot();
+    const path = join(root, '.spec-tacular', '.gitignore');
+    mkdirSync(join(root, '.spec-tacular'), { recursive: true });
+    const earlier = STATE_GITIGNORE.replace('!crosscheck/\n!crosscheck/*.json\n', '');
+    expect(earlier).not.toBe(STATE_GITIGNORE);
+    writeFileSync(path, earlier);
+    expect(writeStateGitignore(root)).toBe(true);
+    expect(readFileSync(path, 'utf8')).toBe(STATE_GITIGNORE);
+    writeFileSync(path, `${earlier}!mine/\n`);
+    expect(writeStateGitignore(root)).toBe(false);
+    expect(readFileSync(path, 'utf8')).toBe(`${earlier}!mine/\n`);
   });
 
   test.skipIf(!hasGit)('a project that ignores the records is told', () => {

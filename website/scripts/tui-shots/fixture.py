@@ -25,6 +25,7 @@ tasks — is done by the shot itself, with the keys a person would press.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -276,10 +277,52 @@ SPEC_WITH_QUESTION = SPEC.replace(
 )
 
 
+# What the cross-check found in the specs stage, stored as if an agent had
+# just returned it (no agent runs while shots are taken): session expiry is
+# not in the proposal, and nothing settles its 30 days, so that is asked.
+CROSS_CHECK_FINDINGS = {
+    "Session expiry": [
+        {
+            "kind": "out-of-scope",
+            "source": "proposal.md",
+            "passage": "Users can sign out on the device they are using.",
+            "quote": "The system SHALL end a session after 30 days without use.",
+            "note": "The proposal lists signing in, locking and signing out; ending idle sessions is not among them.",
+        },
+        {
+            "kind": "untraced",
+            "source": "auth#session-expiry",
+            "passage": "",
+            "quote": "after 30 days without use",
+            "note": "No ground rule, ADR or spec sets how long a session lasts.",
+            "question": "How long may a session go unused before it ends?",
+            "answer": "30 days",
+        },
+    ],
+}
+
+# Computes ids and hashes the way the app does, and stores the check.
+CROSS_CHECK_SCRIPT = """
+import { readFileSync } from 'node:fs';
+import { parseSpecFile } from 'REPO/src/core/requirements.ts';
+import { saveCrossCheck } from 'REPO/src/core/crosscheck.ts';
+const [root, file, change, raw] = process.argv.slice(2);
+const found = JSON.parse(raw);
+const items = {};
+for (const r of parseSpecFile(readFileSync(file, 'utf8'), 'auth', file).requirements) {
+  items[r.id] = { hash: r.hash, findings: found[r.name] ?? [], asks: true };
+}
+saveCrossCheck(root, { change, checkedAt: '2026-01-15T10:00:00.000Z', items });
+"""
+
+
 def build(home: Path, stage: str, env: dict[str, str]) -> Path:
     spec = SPEC
+    crosscheck = stage == "crosscheck"
     if stage == "questions":
         stage, spec = "specs", SPEC_WITH_QUESTION
+    if crosscheck:
+        stage = "specs"
     if stage not in STAGES and stage != "empty":
         raise SystemExit(f"fixture: unknown stage {stage!r}")
     project = home / "my-app"
@@ -321,6 +364,17 @@ def build(home: Path, stage: str, env: dict[str, str]) -> Path:
     for name, rel, text in files:
         if STAGES.index(name) <= upto:
             write(change / rel, text)
+    # Every shot past the specs has a cross-check stored, as if an agent had
+    # run it: nothing found, except in the stage that shows its findings.
+    if STAGES.index("specs") <= upto:
+        found = CROSS_CHECK_FINDINGS if crosscheck else {}
+        script = home / "crosscheck.ts"
+        script.write_text(CROSS_CHECK_SCRIPT.replace("REPO/", f"{REPO}/"))
+        run(
+            ["bun", "run", str(script), str(project), str(change / "specs/auth/spec.md"), CHANGE, json.dumps(found)],
+            REPO,
+            env,
+        )
     if stage == "implemented":
         done = TASKS.replace("- [ ]", "- [x]").replace(
             "(guard: ", "(shown red: fails with the mitigation removed) (guard: "

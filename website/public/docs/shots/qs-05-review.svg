@@ -42,6 +42,7 @@
 <text x="58.8" y="229.6" textLength="453.6" class="c3">- **THEN** further attempts are refused for 15 minutes</text>
 <text x="42" y="265.6" textLength="630" class="c5">! undefined words: quickly, several — how much, how soon, compared to what?</text>
 <text x="42" y="301.6" textLength="352.8" class="c5">1. names an HTTP endpoint: POST /api/login</text>
+<text x="42" y="337.6" textLength="781.2" class="c1">cross-check: nothing found against the ground rules, ADRs, specs and proposal (not a verdict)</text>
 <text x="277.2" y="409.6" textLength="184.8" class="c1">1 accepted · 3 pending</text>
 <text x="25.2" y="427.6" textLength="865.2" class="c1">a accept · r revise with AI · x reject · d defer · ctrl+e editor · m mark example · s skip · ? help · q</text>
 <text x="25.2" y="445.6" textLength="33.6" class="c1">back</text>

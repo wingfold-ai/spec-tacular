@@ -94,6 +94,6 @@ export function questionsOf(item: ReviewItem): Question[] {
  * before any requirement is read, so no requirement's wording suggests the
  * answer.
  */
-export function withQuestions(items: ReviewItem[]): ReviewItem[] {
-  return [...items.flatMap(questionsOf), ...items];
+export function withQuestions(items: ReviewItem[], more: Question[] = []): ReviewItem[] {
+  return [...items.flatMap(questionsOf), ...more, ...items];
 }
