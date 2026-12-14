@@ -36,6 +36,7 @@
 <text x="42" y="175.6" textLength="184.8" class="c4">Scenario: Idle session</text>
 <text x="58.8" y="193.6" textLength="420" class="c3">- **WHEN** a session has not been used for 30 days</text>
 <text x="58.8" y="211.6" textLength="487.2" class="c3">- **THEN** the next request asks the user to sign in again</text>
+<text x="42" y="247.6" textLength="781.2" class="c1">cross-check: nothing found against the ground rules, ADRs, specs and proposal (not a verdict)</text>
 <text x="277.2" y="319.6" textLength="294" class="c1">2 accepted · 1 rejected · 1 pending</text>
 <text x="25.2" y="337.6" textLength="176.4" class="c5">What would verify it?</text>
 <text x="25.2" y="355.6" textLength="210" class="c3">a test with a fake clock_</text>

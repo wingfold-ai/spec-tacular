@@ -40,6 +40,7 @@ import { currentItem, moveTo } from '../core/session.ts';
 import { loadProjectConfig } from '../core/project-config.ts';
 import { isQuestion, type Question } from '../core/questions.ts';
 import { recordGroundRule } from '../core/foundation.ts';
+import { findingsFor, type CrossCheck, type CrossFinding } from '../core/crosscheck.ts';
 import type { Comparison } from '../core/answers.ts';
 import { renderStop, type StopReport } from '../core/stops.ts';
 import { openInEditor, runInTerminal } from './editor.ts';
@@ -185,6 +186,17 @@ export interface TuiInput {
     /** Why there is no agent to revise with, or null when there is one. */
     unavailable: string | null;
     propose: (change: string, item: Revisable, turns: RefineTurn[], instruction: string) => Promise<Refinement>;
+  };
+  /**
+   * The cross-check of a change's requirements against the ground rules,
+   * ADRs, existing specs and proposal (core/crosscheck.ts).
+   */
+  crossCheck?: {
+    /** Why there is no agent to check with, or null when there is one. */
+    unavailable: string | null;
+    load: (change: string) => CrossCheck | null;
+    /** Checks what is not checked yet, stores it, and returns the whole check. */
+    run: (change: string) => Promise<CrossCheck | null>;
   };
   /** Comparing a blind answer to one of the agent's questions with the agent's own. */
   compareAnswer?: {
@@ -1184,7 +1196,66 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
     setSession(at === -1 ? opened : moveTo(opened, at));
     // The agent that revises a requirement starts while you read the first.
     if (props.input.refine && !props.input.refine.unavailable) props.input.warm?.('review');
+    startCrossCheck(change);
   };
+
+  /**
+   * The cross-check, per change: what is stored, and whether a run is going.
+   * It runs in the background from the moment a review opens; the cards show
+   * its findings when they arrive, and its questions join the queue.
+   */
+  const [crossChecks, setCrossChecks] = createSignal<
+    Record<string, { state: 'running' | 'done' | 'failed' | 'off'; check: CrossCheck | null; reason?: string }>
+  >({});
+  const setCross = (change: string, value: { state: 'running' | 'done' | 'failed' | 'off'; check: CrossCheck | null; reason?: string }) =>
+    setCrossChecks((all) => ({ ...all, [change]: value }));
+
+  const [reviewNotice, setReviewNotice] = createSignal<{ text: string; at: number } | null>(null);
+
+  const crossAgain = new Set<string>();
+  const startCrossCheck = (change: string) => {
+    const port = props.input.crossCheck;
+    if (!port) return;
+    const stored = port.load(change);
+    if (port.unavailable) return setCross(change, { state: 'off', check: stored, reason: port.unavailable });
+    // One run at a time per change; an edit during a run checks again after it.
+    if (crossChecks()[change]?.state === 'running') return void crossAgain.add(change);
+    setCross(change, { state: 'running', check: stored });
+    const asked = (c: CrossCheck | null) =>
+      Object.values(c?.items ?? {}).reduce((n, e) => n + (e.asks ? e.findings.filter((f) => f.kind === 'untraced').length : 0), 0);
+    const before = asked(stored);
+    port
+      .run(change)
+      .then((check) => {
+        setCross(change, { state: 'done', check });
+        if (crossAgain.delete(change)) queueMicrotask(() => startCrossCheck(change));
+        const current = session();
+        if (current?.change !== change) return;
+        // New untraced rules are questions now: the queue is read again, your
+        // place in it kept.
+        setSession(refresh(current, props.input.reparse(change)));
+        const added = asked(check) - before;
+        if (added > 0) {
+          setReviewNotice({ text: `The cross-check added ${added} question${added === 1 ? '' : 's'}: they come first in the queue, p goes back to them`, at: Date.now() });
+        }
+      })
+      .catch((err: unknown) => {
+        crossAgain.delete(change);
+        setCross(change, { state: 'failed', check: stored, reason: (err as Error).message });
+      });
+  };
+
+  /** The cross-check as the current card shows it. */
+  const crossCard = createMemo(() => {
+    const current = session();
+    const item = current ? currentItem(current) : null;
+    if (!current || !item || !isRequirement(item.item)) return undefined;
+    const entry = crossChecks()[current.change];
+    if (!entry) return undefined;
+    const findings: CrossFinding[] | null = findingsFor(item.item, entry.check);
+    const asks = entry.check?.items[item.item.id]?.asks ?? false;
+    return { state: entry.state, findings, asks, ...(entry.reason ? { reason: entry.reason } : {}) };
+  });
 
   const leaveReview = async () => {
     const current = session();
@@ -1561,6 +1632,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
     // an editor is that the file changed, and an edit after acceptance must
     // surface as drift.
     setSession(refresh(current, props.input.reparse(current.change)));
+    startCrossCheck(current.change);
   };
 
   /** `e` on the review screen: the current requirement, revised with the agent. */
@@ -1587,6 +1659,8 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
           }
         }
         commit(result.session);
+        // The revised text is checked again: the old findings were about the old one.
+        startCrossCheck(current.change);
         return { ok: true };
       },
       describeGlossary: (refinement) =>
@@ -2195,6 +2269,8 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
             refine={refinePort()}
             onMove={(d) => commit(moveCursor(session()!, d))}
             findings={findings()}
+            crossCheck={crossCard()}
+            notice={reviewNotice()}
             formal={formal()}
             promotable={promotable()}
             onPromote={onPromote}
@@ -2212,6 +2288,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
               // pending exactly as any other edit would make it.
               setNotice(null);
               setSession(refresh(current, props.input.reparse(current.change)));
+              startCrossCheck(current.change);
             }}
             onBack={() => void leaveReview()}
           />

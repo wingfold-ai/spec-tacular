@@ -13,6 +13,7 @@
  * clock, no absolute paths, items in queue order.
  */
 
+import { FINDING_LABEL, findingsFor, loadCrossCheck, type CrossCheck } from './crosscheck.ts';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OpenSpecChangeStatus } from '../adapter/types.ts';
@@ -33,6 +34,8 @@ export interface RecordExtras {
   waivers?: { item: string; reason: string; at: string }[];
   /** Each item's evidence at archive time, where the project keeps evidence. */
   evidence?: ItemEvidence[];
+  /** The cross-check of the change's requirements (core/crosscheck.ts). */
+  crossCheck?: CrossCheck | null;
 }
 
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
@@ -104,6 +107,24 @@ export function renderReviewRecord(queue: ChangeReviewQueue, extras: RecordExtra
     lines.push('');
   }
 
+  // What the cross-check put next to each requirement, and what the reviewer
+  // decided with it in view. Findings are evidence, not verdicts.
+  const crossed = queue.requirements.flatMap((r) => {
+    const found = findingsFor(r.item, extras.crossCheck ?? null);
+    return found && found.length > 0 ? [{ r, found }] : [];
+  });
+  if (crossed.length > 0) {
+    lines.push('## Cross-check findings', '');
+    for (const { r, found } of crossed) {
+      lines.push(`- ${describeItem(r.item)} — ${r.state}`);
+      for (const f of found) {
+        const against = f.kind === 'untraced' ? `${f.question ?? ''} (assumed: ${oneLine(f.answer ?? '')})` : `${f.source}: “${oneLine(f.passage)}”`;
+        lines.push(`  - ${FINDING_LABEL[f.kind]}: ${oneLine(against)}${f.quote ? ` — here: “${oneLine(f.quote)}”` : ''}`);
+      }
+    }
+    lines.push('');
+  }
+
   const allowed = [...(extras.allowed ?? [])].sort((a, b) => a.component.localeCompare(b.component));
   if (allowed.length > 0) {
     lines.push('## Surviving mutants allowed', '');
@@ -162,6 +183,7 @@ export function writeReviewRecord(
   const content = renderReviewRecord(queue, {
     allowed: allowancesOf(projectRoot, queue),
     waivers: waiversOf(projectRoot, status.changeName),
+    crossCheck: loadCrossCheck(projectRoot, status.changeName),
     ...(options.evidence ? { evidence: options.evidence } : {}),
   });
   writeFileSync(path, `${content.trimEnd()}\n`, 'utf8');

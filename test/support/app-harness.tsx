@@ -92,6 +92,7 @@ export async function mountApp(
     onUsage?: TuiInput['onUsage'];
     jobUsage?: TuiInput['jobUsage'];
     stopReport?: TuiInput['stopReport'];
+    crossCheck?: TuiInput['crossCheck'];
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'spectacular-app-'));
@@ -128,6 +129,7 @@ export async function mountApp(
     saveSession: options.saveSession ?? (() => {}),
     reparse: options.reparse ?? (() => []),
     refine: options.refine,
+    crossCheck: options.crossCheck,
     reviseAnswer: options.reviseAnswer,
     reviseVisionAnswer: options.reviseVisionAnswer,
     implement: options.implement,

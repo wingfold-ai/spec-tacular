@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { OpenSpecChangeStatus } from '../adapter/types.ts';
 import { loadDecisions } from './decisions.ts';
 import { withQuestions } from './questions.ts';
+import { crossCheckQuestions, loadCrossCheck } from './crosscheck.ts';
 import { loadRisks, type Risk } from './risks.ts';
 import { changeMatrices } from './formal/files.ts';
 import { formalOf } from './formal/formal.ts';
@@ -130,7 +131,10 @@ export function loadChangeReview(
   const risks = loadChangeRisks(status);
   // Each requirement's open questions come right before it: answering
   // them is how its formula is checked against what the developer means.
-  const items: ReviewItem[] = [...withQuestions(requirements), ...risks];
+  // The cross-check's untraced rules join them: decisions the agent took
+  // without recording them, asked the same way.
+  const extra = crossCheckQuestions(requirements, loadCrossCheck(projectRoot, status.changeName));
+  const items: ReviewItem[] = [...withQuestions(requirements, extra), ...risks];
   if (options.includeDecisions) items.push(...loadChangeDecisions(status));
   // Last, once implementing has written them: how each variable of the
   // change's matrices is bound to the code — reviewed like any other item.

@@ -159,6 +159,7 @@ import { isRisk, unansweredRisks, unguardedRisks, unprovenGuards, type Risk } fr
 import { openSession, type ReviewSession } from './core/session.ts';
 import { clearStopReport, parseStop, readStopReport, saveStopReport, stopInstructions, type StopReport } from './core/stops.ts';
 import { missingAcceptReason } from './core/project-config.ts';
+import { loadCrossCheck, runCrossCheck } from './core/crosscheck.ts';
 import { loadReview, saveReview, setState } from './core/review.ts';
 import { acceptDocument, loadSignoff, type Signoff } from './core/signoff.ts';
 import type { OpenSpecChangeStatus } from './adapter/types.ts';
@@ -2379,6 +2380,23 @@ async function main(): Promise<number> {
           const root = statuses.get(change)?.changeRoot;
           if (!assistants?.refiner || !root) throw new Error(assistants?.advisorNote ?? `${change} is gone`);
           return assistants.refiner.propose(refineContext(root, item, args.cwd), turns, instruction);
+        },
+      },
+      crossCheck: {
+        unavailable: assistants.crossCheck ? null : assistants.advisorNote,
+        load: (change) => loadCrossCheck(args.cwd, change),
+        run: async (change) => {
+          const status = statuses.get(change);
+          const queue = queueFor(change);
+          if (!assistants?.crossCheck || !status || !queue) return loadCrossCheck(args.cwd, change);
+          return runCrossCheck({
+            projectRoot: args.cwd,
+            change,
+            proposalPath: status.artifactPaths['proposal']?.resolvedOutputPath ?? null,
+            items: queue.requirements.map((r) => r.item),
+            review: queue.review,
+            ask: assistants.crossCheck,
+          });
         },
       },
       compareAnswer: {
