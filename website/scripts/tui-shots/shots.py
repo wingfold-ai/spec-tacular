@@ -148,10 +148,10 @@ SHOTS = [
             wait(r"question 1 of \d"),
             keys("a"),
             wait(r"Your answer\?"),
-            keys("text:Five in a row; locked until the user resets the password"),
+            keys("text:Five in a row; locked until the user resets the password", "ctrl+g"),
             settle(),
         ],
-        "alt": "The review opening with the agent's open question, asked blind: only the question is shown, not the agent's answer or the requirement, and the developer types their own answer",
+        "alt": "The review opening with the agent's open question, asked blind: only the question is shown, not the agent's answer or the requirement; the developer types their own answer and marks it with ctrl+g as a ground rule for the whole project",
     },
     {
         "name": "rv-question-reveal",

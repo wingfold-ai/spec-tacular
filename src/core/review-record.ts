@@ -98,7 +98,8 @@ export function renderReviewRecord(queue: ChangeReviewQueue, extras: RecordExtra
           ? 'the same; the requirement stays'
           : `different${a.difference ? ` (${oneLine(a.difference)})` : ''}; the requirement is revised`;
       const given = a.later ? '' : ` · you: ${oneLine(a.given ?? '')}`;
-      lines.push(`- On “${a.requirement}”: ${oneLine(a.question)}${given} · agent: ${oneLine(a.agent || '(none)')} — ${outcome} (${day(a.at)})`);
+      const rule = a.groundRule ? '; now a ground rule' : '';
+      lines.push(`- On “${a.requirement}”: ${oneLine(a.question)}${given} · agent: ${oneLine(a.agent || '(none)')} — ${outcome}${rule} (${day(a.at)})`);
     }
     lines.push('');
   }

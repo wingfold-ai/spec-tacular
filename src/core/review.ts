@@ -78,6 +78,8 @@ export interface AnswerRecord {
   difference?: string;
   /** Left open: the requirement is deferred until it is answered. */
   later?: boolean;
+  /** Kept as a ground rule for the whole project (foundation/decided-in-review.md). */
+  groundRule?: boolean;
   at: string;
 }
 

@@ -403,3 +403,51 @@ export function answerFoundation(
   writeFileSync(item.file, next.join('\n'), 'utf8');
   return { ok: true };
 }
+
+/**
+ * Where answers given in a review that hold for the whole project are kept
+ * (issue #72): a Foundation document like the others, so every agent reads
+ * it before drafting, and a later change does not ask the same question.
+ */
+export const DECIDED_IN_REVIEW = 'decided-in-review.md';
+
+/**
+ * Records a developer's answer as a ground rule: a `## <question>` section
+ * of `decided-in-review.md`, with the answer and where it was given. An
+ * existing section for the same question is replaced, not repeated.
+ */
+export function recordGroundRule(
+  projectRoot: string,
+  rule: { question: string; answer: string; change: string },
+): string {
+  const file = join(foundationDir(projectRoot), DECIDED_IN_REVIEW);
+  mkdirSync(foundationDir(projectRoot), { recursive: true });
+  const body = `${rule.answer.trim()}\n\nDecided in the review of \`${rule.change}\`.`;
+  let content: string;
+  try {
+    content = readFileSync(file, 'utf8');
+  } catch {
+    content = withMarker(
+      [
+        '# Decided in review',
+        '',
+        'Answers given in a review to questions the drafting agent had answered itself,',
+        'kept because they hold for the whole project. Edit them like any ground rule.',
+        '',
+      ].join('\n'),
+      'markdown',
+    );
+  }
+  const heading = `## ${rule.question.trim()}`;
+  const lines = content.split('\n');
+  const at = lines.findIndex((l) => l.trim() === heading);
+  if (at === -1) {
+    content = `${content.trimEnd()}\n\n${heading}\n\n${body}\n`;
+  } else {
+    let end = at + 1;
+    while (end < lines.length && !/^##\s/.test(lines[end]!)) end++;
+    content = [...lines.slice(0, at), heading, '', body, '', ...lines.slice(end)].join('\n').trimEnd() + '\n';
+  }
+  writeFileSync(file, content, 'utf8');
+  return file;
+}

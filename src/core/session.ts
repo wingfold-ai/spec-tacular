@@ -170,7 +170,7 @@ export function position(session: ReviewSession): { index: number; total: number
 export function answerQuestion(
   session: ReviewSession,
   given: string,
-  comparison: { agreed: boolean; difference?: string },
+  comparison: { agreed: boolean; difference?: string; groundRule?: boolean },
 ): ReviewSession {
   const current = currentItem(session);
   if (!current || !isQuestion(current.item)) return session;
@@ -182,6 +182,7 @@ export function answerQuestion(
     given,
     agreed: comparison.agreed,
     ...(comparison.difference ? { difference: comparison.difference } : {}),
+    ...(comparison.groundRule ? { groundRule: true } : {}),
     at: new Date().toISOString(),
   };
   const answered = { ...session, review: { ...session.review, answers: { ...session.review.answers, [q.id]: record } } };
