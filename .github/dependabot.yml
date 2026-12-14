@@ -23,6 +23,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # @opentui/solid, which every TUI screen is built on, requires solid-js
+    # ^1.9 (up to 0.9.17). Drop this once OpenTUI supports Solid 2.
+    ignore:
+      - dependency-name: solid-js
+        update-types: ["version-update:semver-major"]
     groups:
       bun:
         update-types: ["minor", "patch"]
