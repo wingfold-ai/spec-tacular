@@ -18,6 +18,7 @@ import { AnswerRefiner } from './core/refine-answer.ts';
 import { buildComparePrompt, COMPARE_SCHEMA, parseComparison, type Comparison } from './core/answers.ts';
 import type { Question } from './core/questions.ts';
 import { CROSS_CHECK_SCHEMA } from './core/crosscheck.ts';
+import { SCRUTINY_SCHEMA } from './core/scrutiny.ts';
 import type { StructuredMode } from './agent/driver.ts';
 import type { Usage } from './core/usage.ts';
 import type { VisionPort } from './tui/app.tsx';
@@ -50,6 +51,8 @@ export interface Assistants {
    * reply. Null without a model.
    */
   crossCheck: ((prompt: string) => Promise<unknown>) | null;
+  /** The reviewer agent's questions and risk ratings (core/scrutiny.ts). Null without a model. */
+  scrutinize: ((prompt: string) => Promise<unknown>) | null;
   /**
    * Starts — and primes — the sessions a screen is about to need, while the
    * developer reads it. Never waits, never shows, and does nothing at all
@@ -147,6 +150,10 @@ export function createAssistants(options: {
     crossCheck: unavailable
       ? null
       : (prompt) => sessions().ask(prompt, CROSS_CHECK_SCHEMA, { mode: 'think', timeoutMs: 300_000 }),
+    // Its own request, so its context holds none of the cross-check's sources.
+    scrutinize: unavailable
+      ? null
+      : (prompt) => sessions().ask(prompt, SCRUTINY_SCHEMA, { mode: 'think', timeoutMs: 300_000 }),
     // A yes or no with a sentence: quick, and nothing to look up.
     compareAnswer: unavailable
       ? null

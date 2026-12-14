@@ -26,6 +26,7 @@ import { acceptedAdrs } from './decisions.ts';
 import { QUESTION_CAPABILITY, type Question } from './questions.ts';
 import { hashBlock, isRequirement, type Requirement, type ReviewItem } from './requirements.ts';
 import type { ChangeReview } from './review.ts';
+import { buildScrutinyPrompt, parseScrutiny, type ConsequenceNote, type Scrutiny } from './scrutiny.ts';
 
 export type FindingKind = 'contradicts' | 'overlaps' | 'settles-later' | 'out-of-scope' | 'untraced';
 
@@ -65,6 +66,11 @@ export interface CrossCheckEntry {
    * untraced rules stay findings on its card.
    */
   asks: boolean;
+  /**
+   * The reviewer agent's questions and risk rating for this text
+   * (core/scrutiny.ts). Missing while that agent has not answered for it.
+   */
+  scrutiny?: Scrutiny;
 }
 
 export interface CrossCheck {
@@ -320,13 +326,52 @@ export async function runCrossCheck(options: {
   items: ReviewItem[];
   review: ChangeReview;
   ask: (prompt: string) => Promise<unknown>;
+  /**
+   * The reviewer agent: a separate request with its own prompt and none of
+   * the sources, so it doubts the requirement rather than compares it.
+   */
+  scrutinize?: (prompt: string) => Promise<unknown>;
+  consequence?: ConsequenceNote | null;
 }): Promise<CrossCheck | null> {
   const previous = loadCrossCheck(options.projectRoot, options.change);
   const todo = uncheckedRequirements(options.items, previous);
-  if (todo.length === 0) return previous;
-  const prompt = buildCrossCheckPrompt(todo, gatherSources(options.projectRoot, options.proposalPath));
-  const entries = parseCrossCheck(await options.ask(prompt), todo, options.review);
+  // The reviewer runs for new texts, and again where it failed last time.
+  const unscrutinized = options.scrutinize
+    ? options.items.filter(isRequirement).filter((r) => {
+        const entry = previous?.items[r.id];
+        return !entry || entry.hash !== r.hash || !entry.scrutiny;
+      })
+    : [];
+  if (todo.length === 0 && unscrutinized.length === 0) return previous;
+
+  const proposal = options.proposalPath ? read(options.proposalPath) || null : null;
+  const [found, doubted]: [Record<string, CrossCheckEntry>, Record<string, Scrutiny>] = await Promise.all([
+    todo.length === 0
+      ? Promise.resolve({})
+      : options.ask(buildCrossCheckPrompt(todo, gatherSources(options.projectRoot, options.proposalPath))).then((raw) =>
+          parseCrossCheck(raw, todo, options.review),
+        ),
+    unscrutinized.length === 0
+      ? Promise.resolve({})
+      : options.scrutinize!(buildScrutinyPrompt(unscrutinized, proposal, options.consequence ?? null)).then(
+          (raw) => parseScrutiny(raw, unscrutinized),
+          // Without it the findings still count; it is asked again next time.
+          () => ({}) as Record<string, Scrutiny>,
+        ),
+  ]);
+
+  const entries: Record<string, CrossCheckEntry> = { ...found };
+  for (const [id, scrutiny] of Object.entries(doubted)) {
+    const entry = entries[id] ?? previous?.items[id];
+    if (entry) entries[id] = { ...entry, scrutiny };
+  }
   const check = mergeCrossCheck(options.change, previous, entries);
   saveCrossCheck(options.projectRoot, check);
   return check;
+}
+
+/** The reviewer's pre-analysis of a requirement, while its text is the one analysed. */
+export function scrutinyFor(item: ReviewItem, check: CrossCheck | null): Scrutiny | null {
+  const entry = check?.items[item.id];
+  return entry && entry.hash === item.hash ? (entry.scrutiny ?? null) : null;
 }

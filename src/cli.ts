@@ -160,6 +160,7 @@ import { openSession, type ReviewSession } from './core/session.ts';
 import { clearStopReport, parseStop, readStopReport, saveStopReport, stopInstructions, type StopReport } from './core/stops.ts';
 import { missingAcceptReason } from './core/project-config.ts';
 import { loadCrossCheck, runCrossCheck } from './core/crosscheck.ts';
+import { consequenceNote } from './core/scrutiny-context.ts';
 import { loadReview, saveReview, setState } from './core/review.ts';
 import { acceptDocument, loadSignoff, type Signoff } from './core/signoff.ts';
 import type { OpenSpecChangeStatus } from './adapter/types.ts';
@@ -2389,13 +2390,16 @@ async function main(): Promise<number> {
           const status = statuses.get(change);
           const queue = queueFor(change);
           if (!assistants?.crossCheck || !status || !queue) return loadCrossCheck(args.cwd, change);
+          const proposalPath = status.artifactPaths['proposal']?.resolvedOutputPath ?? null;
           return runCrossCheck({
             projectRoot: args.cwd,
             change,
-            proposalPath: status.artifactPaths['proposal']?.resolvedOutputPath ?? null,
+            proposalPath,
             items: queue.requirements.map((r) => r.item),
             review: queue.review,
             ask: assistants.crossCheck,
+            ...(assistants.scrutinize ? { scrutinize: assistants.scrutinize } : {}),
+            consequence: consequenceNote(args.cwd, proposalPath),
           });
         },
       },

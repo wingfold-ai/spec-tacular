@@ -82,12 +82,15 @@ test('opening a review runs the cross-check; its findings and questions arrive w
       emptyReview('add-export'),
     ),
   };
+  check.items[req!.id]!.scrutiny = { risk: 'high', why: 'Cents are lost.', questions: ['What happens to half a franc?'] };
   saveCrossCheck(ui.root, check);
   finish(check);
   await ui.settle();
 
   const frame = ui.frame();
-  expect(frame).toContain('The cross-check added 1 question');
+  expect(frame).toContain('1 new question from the cross-check, first in the queue (p goes back) · ranked by risk: 1 high first');
+  expect(frame).toContain('risk high — Cents are lost.');
+  expect(frame).toContain('? What happens to half a franc?');
   // You stay on the requirement you were reading; its findings are on the card.
   expect(frame).toContain('Requirement: Export');
   expect(frame).toContain('! contradicts foundation/conventions.md');

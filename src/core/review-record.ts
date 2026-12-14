@@ -13,7 +13,7 @@
  * clock, no absolute paths, items in queue order.
  */
 
-import { FINDING_LABEL, findingsFor, loadCrossCheck, type CrossCheck } from './crosscheck.ts';
+import { FINDING_LABEL, findingsFor, loadCrossCheck, scrutinyFor, type CrossCheck } from './crosscheck.ts';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OpenSpecChangeStatus } from '../adapter/types.ts';
@@ -110,13 +110,15 @@ export function renderReviewRecord(queue: ChangeReviewQueue, extras: RecordExtra
   // What the cross-check put next to each requirement, and what the reviewer
   // decided with it in view. Findings are evidence, not verdicts.
   const crossed = queue.requirements.flatMap((r) => {
-    const found = findingsFor(r.item, extras.crossCheck ?? null);
-    return found && found.length > 0 ? [{ r, found }] : [];
+    const found = findingsFor(r.item, extras.crossCheck ?? null) ?? [];
+    const doubt = scrutinyFor(r.item, extras.crossCheck ?? null);
+    return found.length > 0 || doubt ? [{ r, found, doubt }] : [];
   });
   if (crossed.length > 0) {
-    lines.push('## Cross-check findings', '');
-    for (const { r, found } of crossed) {
-      lines.push(`- ${describeItem(r.item)} — ${r.state}`);
+    lines.push('## Cross-check and reviewer questions', '');
+    for (const { r, found, doubt } of crossed) {
+      lines.push(`- ${describeItem(r.item)} — ${r.state}${doubt ? ` · risk ${doubt.risk}${doubt.why ? `: ${oneLine(doubt.why)}` : ''}` : ''}`);
+      for (const q of doubt?.questions ?? []) lines.push(`  - asked: ${oneLine(q)}`);
       for (const f of found) {
         const against = f.kind === 'untraced' ? `${f.question ?? ''} (assumed: ${oneLine(f.answer ?? '')})` : `${f.source}: “${oneLine(f.passage)}”`;
         lines.push(`  - ${FINDING_LABEL[f.kind]}: ${oneLine(against)}${f.quote ? ` — here: “${oneLine(f.quote)}”` : ''}`);

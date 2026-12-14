@@ -22,6 +22,7 @@ import { isRisk, missingFields } from '../core/risks.ts';
 import { isQuestion, type Question } from '../core/questions.ts';
 import { answerInstruction, type Comparison } from '../core/answers.ts';
 import { FINDING_LABEL, type CrossFinding } from '../core/crosscheck.ts';
+import type { Scrutiny } from '../core/scrutiny.ts';
 import { needsAcceptReason, quickReasons, recentReasons } from '../core/reasons.ts';
 import type { AcceptReason } from '../core/project-config.ts';
 import { lacksNegativeScenario, NO_NEGATIVE } from '../core/evidence.ts';
@@ -78,6 +79,8 @@ export interface ReviewScreenProps {
     findings: CrossFinding[] | null;
     /** Its untraced rules are questions of the blind round. */
     asks: boolean;
+    /** The reviewer agent's questions and risk rating, once it answered. */
+    scrutiny?: Scrutiny;
     reason?: string;
   };
   /** Its formal form read back and checked, or the words it leaves vague. */
@@ -580,6 +583,22 @@ export function ReviewScreen(props: ReviewScreenProps) {
               </text>
             </Show>
             <text>{' '}</text>
+          </Show>
+
+          {/* The reviewer agent: where to doubt this requirement, and what a mistake costs */}
+          <Show when={props.crossCheck?.scrutiny}>
+            {(sc: () => Scrutiny) => (
+              <box style={{ flexDirection: 'column' }}>
+                <text style={{ fg: sc().risk === 'high' ? THEME.warn : sc().risk === 'medium' ? THEME.accent2 : THEME.dim }}>
+                  {`  risk ${sc().risk}${sc().why ? ` — ${sc().why}` : ''}`}
+                </text>
+                <Show when={sc().questions.length > 0}>
+                  <text style={{ fg: THEME.accent2 }}>{'  a reviewer would ask:'}</text>
+                  <For each={sc().questions}>{(q) => <text style={{ fg: THEME.text }}>{`    ? ${q}`}</text>}</For>
+                </Show>
+                <text>{' '}</text>
+              </box>
+            )}
           </Show>
 
           {/* The cross-check: evidence from the project's own documents */}

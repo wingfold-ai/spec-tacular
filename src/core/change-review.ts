@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import type { OpenSpecChangeStatus } from '../adapter/types.ts';
 import { loadDecisions } from './decisions.ts';
 import { withQuestions } from './questions.ts';
-import { crossCheckQuestions, loadCrossCheck } from './crosscheck.ts';
+import { crossCheckQuestions, loadCrossCheck, scrutinyFor } from './crosscheck.ts';
+import { byRisk } from './scrutiny.ts';
 import { loadRisks, type Risk } from './risks.ts';
 import { changeMatrices } from './formal/files.ts';
 import { formalOf } from './formal/formal.ts';
@@ -133,8 +134,12 @@ export function loadChangeReview(
   // them is how its formula is checked against what the developer means.
   // The cross-check's untraced rules join them: decisions the agent took
   // without recording them, asked the same way.
-  const extra = crossCheckQuestions(requirements, loadCrossCheck(projectRoot, status.changeName));
-  const items: ReviewItem[] = [...withQuestions(requirements, extra), ...risks];
+  const check = loadCrossCheck(projectRoot, status.changeName);
+  // Where the reviewer agent rated them, the requirements a mistake would
+  // cost most in come first; unrated ones keep their place after them.
+  const ranked = byRisk(requirements, (r) => scrutinyFor(r, check)?.risk ?? null);
+  const extra = crossCheckQuestions(ranked, check);
+  const items: ReviewItem[] = [...withQuestions(ranked, extra), ...risks];
   if (options.includeDecisions) items.push(...loadChangeDecisions(status));
   // Last, once implementing has written them: how each variable of the
   // change's matrices is bound to the code — reviewed like any other item.

@@ -152,7 +152,7 @@ test('review.md lists the findings next to the decision', () => {
   session = decide(session, 'accepted');
   const queue = { change: 'c', requirements: session.items, summary: session.summary, review: session.review, unreadable: [] } as unknown as ChangeReviewQueue;
   const text = renderReviewRecord(queue, { crossCheck: check });
-  expect(text).toContain('## Cross-check findings');
+  expect(text).toContain('## Cross-check and reviewer questions');
   expect(text).toMatch(/Export.* — accepted/);
   expect(text).toContain('contradicts: foundation/conventions.md: “Amounts are kept to the cent.” — here: “rounded to whole francs”');
   expect(text).toContain('decides something no source settles: How many failed sign-ins lock an account? (assumed: Five)');
