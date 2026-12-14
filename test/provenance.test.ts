@@ -148,7 +148,7 @@ function decideAll(root: string, status: OpenSpecChangeStatus) {
   const [question, cents, anyFormat, shares] = queue.requirements.map((r) => r.item);
   let review = loadReview(root, 'add-split');
   review = setState(review, question!, 'accepted');
-  review = setState(review, cents!, 'accepted');
+  review = setState(review, cents!, 'accepted', { note: 'scenario Rounding shows it' });
   review = setState(review, anyFormat!, 'rejected', { note: '1e3 must be refused' });
   review = setState(review, shares!, 'deferred', { deferReason: 'slice 2' });
   saveReview(root, review);
@@ -167,6 +167,8 @@ describe('the review record', () => {
     expect(record).toContain('2 accepted · 1 rejected · 1 deferred · 0 pending');
     expect(record).toContain('- Question on “Amounts are integer cents”: Does an empty participants list mean everyone? — No, it is refused.');
     expect(record).toContain('- Requirement (expenses): Amounts accept any format — why: 1e3 must be refused');
+    // An acceptance says why too: what the reviewer checked.
+    expect(record).toMatch(/- Requirement \(expenses\): Amounts are integer cents — why: scenario Rounding shows it/);
     expect(record).toContain('- Requirement (expenses): Split by shares — waits for: slice 2');
     expect(record).not.toContain(root);
   });

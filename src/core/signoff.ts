@@ -14,6 +14,7 @@ import { parseDecisions } from './decisions.ts';
 import { hashBlock } from './requirements.ts';
 import { NOTE, SHOWN_RED, stripMarkers } from './markers.ts';
 import { stripMarker } from './provenance.ts';
+import { wholeDocumentReason } from './reasons.ts';
 import { loadReview, saveReview, setState } from './review.ts';
 
 /** Where a written document stands. */
@@ -51,7 +52,9 @@ export function acceptDocument(projectRoot: string, change: string, artifact: st
   if (artifact === 'design') {
     for (const decision of parseDecisions(content, 'design.md')) {
       const stored = review.requirements[decision.id];
-      if (!stored || stored.state === 'pending' || stored.hash !== decision.hash) review = setState(review, decision, 'accepted');
+      if (!stored || stored.state === 'pending' || stored.hash !== decision.hash) {
+        review = setState(review, decision, 'accepted', { note: wholeDocumentReason('design.md') });
+      }
     }
   }
   saveReview(projectRoot, {

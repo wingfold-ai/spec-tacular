@@ -48,10 +48,16 @@ ACCEPT_PROPOSAL = [
     sleep(1.0),
 ]
 REVIEW = [keys("enter"), wait(r"requirement 1 of \d"), sleep(0.5)]
-# Four requirements, two risks, two design decisions: one `a` each.
+# A requirement or a risk is accepted on one key.
+ACCEPT_ITEM = [keys("a"), sleep(0.4)]
+# A design decision asks why it is taken: tab takes the card's first quick
+# pick, enter records it.
+ACCEPT_DECISION = [keys("a"), wait(r"Why take this decision\?"), keys("tab", "enter"), sleep(0.4)]
+# Four requirements and two risks, then two design decisions.
 ACCEPT_ALL = [
     *REVIEW,
-    *[step for _ in range(8) for step in (keys("a"), sleep(0.4))],
+    *[step for _ in range(6) for step in ACCEPT_ITEM],
+    *[step for _ in range(2) for step in ACCEPT_DECISION],
     wait(r"8 accepted · 0 pending"),
     keys("q"),
     wait(r"✓ risks ── ● design.*Read the design, then accept"),
@@ -122,7 +128,7 @@ SHOTS = [
             *OPEN,
             *ACCEPT_PROPOSAL,
             *REVIEW,
-            keys("a"),
+            *ACCEPT_ITEM,
             wait(r"requirement 2 of 4"),
             settle(),
         ],
@@ -136,7 +142,7 @@ SHOTS = [
             *OPEN,
             *ACCEPT_PROPOSAL,
             *REVIEW,
-            keys("a"),
+            *ACCEPT_ITEM,
             wait(r"requirement 2 of 4"),
             keys("x"),
             wait(r"Why reject\?"),
@@ -145,7 +151,7 @@ SHOTS = [
                 "enter",
             ),
             wait(r"requirement 3 of 4"),
-            keys("a"),
+            *ACCEPT_ITEM,
             wait(r"requirement 4 of 4"),
             keys("d"),
             wait(r"What would verify it\?"),
@@ -162,11 +168,27 @@ SHOTS = [
             *OPEN,
             *ACCEPT_PROPOSAL,
             *REVIEW,
-            keys("a", "a", "a", "a"),
+            *[step for _ in range(4) for step in ACCEPT_ITEM],
             wait(r"risk 5 of 6"),
             settle(),
         ],
         "alt": "The review on risk 5 of 6, 'Password stored readable': its hazard, what it affects, its severity, the guard that rules it out and the check that tests the guard",
+    },
+    {
+        "name": "rv-accept-reason",
+        "stage": "tasks",
+        "size": (COLS, 24),
+        "steps": [
+            *OPEN,
+            *ACCEPT_PROPOSAL,
+            *REVIEW,
+            *[step for _ in range(6) for step in ACCEPT_ITEM],
+            keys("a"),
+            wait(r"Why take this decision\?"),
+            keys("tab"),
+            settle(),
+        ],
+        "alt": "Accepting a design decision in the review: the prompt 'Why take this decision?' with the first quick pick taken by tab, and the other pick listed under it",
     },
     {
         "name": "qs-08-implement",

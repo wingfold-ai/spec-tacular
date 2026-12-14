@@ -158,6 +158,7 @@ import { writeReviewRecord } from './core/review-record.ts';
 import { isRisk, unansweredRisks, unguardedRisks, unprovenGuards, type Risk } from './core/risks.ts';
 import { openSession, type ReviewSession } from './core/session.ts';
 import { clearStopReport, parseStop, readStopReport, saveStopReport, stopInstructions, type StopReport } from './core/stops.ts';
+import { missingAcceptReason } from './core/project-config.ts';
 import { loadReview, saveReview, setState } from './core/review.ts';
 import { acceptDocument, loadSignoff, type Signoff } from './core/signoff.ts';
 import type { OpenSpecChangeStatus } from './adapter/types.ts';
@@ -436,7 +437,8 @@ Usage:
                                             runs coverage and mutants;
                                             --allow-survivors "<why>" allows
                                             the changes no matrix caught;
-                                            --accept accepts the harness you
+                                            --accept --reason "<what you
+                                            checked>" accepts the harness you
                                             have read
   spec-tacular fret check [<change>]        Compare spec-tacular's reading of
                                             each FRETish requirement with FRET's
@@ -1332,7 +1334,7 @@ async function archiveChange(
     if (queue.requirements.some((r) => isHarnessItem(r.item) && r.state !== 'accepted')) {
       write.err(
         `\nIts harness is not reviewed yet: read it, then accept it in the review (enter on the overview)` +
-          ` or with \`spec-tacular harness ${change} --accept\`.\n`,
+          ` or with \`spec-tacular harness ${change} --accept --reason "<what you checked>"\`.\n`,
       );
     }
     write.err(`\nSee \`spec-tacular evidence ${change}\`; \`--run\` runs the tests.\n`);
@@ -1554,10 +1556,18 @@ async function runHarness(args: Args, adapter: OpenSpecAdapter): Promise<number>
     // and reads what its variable means — the review's accept, from a shell.
     if (args.accept) {
       const open = queue.requirements.filter((r) => isHarnessItem(r.item) && r.state !== 'accepted');
+      // The review's rule holds here too: every acceptance carries its reason,
+      // one stated reason for the batch (issue #73).
+      const reason = args.note?.trim() ?? '';
+      const missing = open.length > 0 ? missingAcceptReason(args.cwd, reason) : null;
+      if (missing) {
+        process.stderr.write(`${missing}\n`);
+        return 1;
+      }
       if (open.length > 0) {
         let review = loadReview(args.cwd, status.changeName);
         for (const r of open) {
-          review = setState(review, r.item, 'accepted');
+          review = setState(review, r.item, 'accepted', reason ? { note: reason } : {});
           process.stdout.write(`Accepted ${r.item.name} (${relative(args.cwd, r.item.file)})\n`);
         }
         saveReview(args.cwd, review);

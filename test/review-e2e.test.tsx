@@ -63,7 +63,7 @@ async function mount(root: string, initial: ReviewSession) {
     () => (
       <ReviewScreen
         session={session()}
-        onAccept={() => commit(decide(session(), 'accepted'))}
+        onAccept={(note) => commit(decide(session(), 'accepted', { note }))}
         onReject={(note) => commit(decide(session(), 'rejected', { note }))}
         onDefer={(reason) => commit(decide(session(), 'deferred', { deferReason: reason }))}
         onSkip={() => commit(skip(session()))}

@@ -62,7 +62,7 @@ async function mount(height: number) {
         session={session()}
         formal={FORMAL}
         findings={FLAGS}
-        onAccept={() => setSession((s) => decide(s, 'accepted'))}
+        onAccept={(note) => setSession((s) => decide(s, 'accepted', { note }))}
         onReject={(note) => setSession((s) => decide(s, 'rejected', { note }))}
         onDefer={(reason) => setSession((s) => decide(s, 'deferred', { deferReason: reason }))}
         onSkip={() => setSession((s) => skip(s))}

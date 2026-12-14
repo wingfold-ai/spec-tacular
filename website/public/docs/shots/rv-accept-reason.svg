@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 924 432" width="924" height="432" role="img" xml:space="preserve">
+<title>Accepting a design decision in the review: the prompt 'Why take this decision?' with the first quick pick taken by tab, and the other pick listed under it</title>
+<style>.c0{fill:#7aa2f7}.c1{fill:#565f89}.c2{fill:#1f2335}.c3{fill:#252527}.c4{fill:#c0caf5}.c5{fill:#9ece6a}.c6{fill:#9a9ea3}text{font-family:JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:14px;white-space:pre}.b{font-weight:700}.i{font-style:italic}.u{text-decoration:underline}path{fill:none;stroke-width:1.2}</style>
+<rect width="100%" height="100%" fill="#1a1b26"/>
+<rect class="c2" x="0" y="18" width="924" height="18"/>
+<rect class="c2" x="0" y="36" width="924" height="18"/>
+<rect class="c2" x="0" y="54" width="924" height="18"/>
+<rect class="c2" x="0" y="72" width="924" height="18"/>
+<rect class="c2" x="0" y="90" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="90" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="90" width="25.2" height="18"/>
+<rect class="c2" x="0" y="108" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="108" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="108" width="25.2" height="18"/>
+<rect class="c2" x="0" y="126" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="126" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="126" width="25.2" height="18"/>
+<rect class="c2" x="0" y="144" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="144" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="144" width="25.2" height="18"/>
+<rect class="c2" x="0" y="162" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="162" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="162" width="25.2" height="18"/>
+<rect class="c2" x="0" y="180" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="180" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="180" width="25.2" height="18"/>
+<rect class="c2" x="0" y="198" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="198" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="198" width="25.2" height="18"/>
+<rect class="c2" x="0" y="216" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="216" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="216" width="25.2" height="18"/>
+<rect class="c2" x="0" y="234" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="234" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="234" width="25.2" height="18"/>
+<rect class="c2" x="0" y="252" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="252" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="252" width="25.2" height="18"/>
+<rect class="c2" x="0" y="270" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="270" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="270" width="25.2" height="18"/>
+<rect class="c2" x="0" y="288" width="890.4" height="18"/>
+<rect class="c3" x="890.4" y="288" width="8.4" height="18"/>
+<rect class="c2" x="898.8" y="288" width="25.2" height="18"/>
+<rect class="c2" x="0" y="306" width="924" height="18"/>
+<rect class="c2" x="0" y="324" width="924" height="18"/>
+<rect class="c2" x="0" y="342" width="924" height="18"/>
+<rect class="c2" x="0" y="360" width="924" height="18"/>
+<rect class="c2" x="0" y="378" width="924" height="18"/>
+<rect class="c2" x="0" y="396" width="924" height="18"/>
+<rect class="c2" x="0" y="414" width="924" height="18"/>
+<rect class="c6" x="890.4" y="90" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="108" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="126" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="144" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="162" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="180" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="198" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="216" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="234" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="252" width="8.4" height="18"/>
+<rect class="c6" x="890.4" y="270" width="8.4" height="18"/>
+<rect class="c1" x="25.2" y="324" width="176.4" height="18"/>
+<rect class="c1" x="201.6" y="324" width="58.8" height="18" fill-opacity="0.25"/>
+<path stroke="#7aa2f7" d="M8.4 27H16.8M226.8 27H915.6M8.4 423H915.6M4.2 31.2V418.8M919.8 31.2V418.8M8.4 27A4.2 4.2 0 0 0 4.2 31.2M915.6 27A4.2 4.2 0 0 1 919.8 31.2M8.4 423A4.2 4.2 0 0 1 4.2 418.8M915.6 423A4.2 4.2 0 0 0 919.8 418.8"/>
+<text x="8.4" y="13.6" textLength="100.8" class="c0 b">spec-tacular</text>
+<text x="126" y="13.6" textLength="277.2" class="c1">~/my-app › add-user-login › specs</text>
+<text x="25.2" y="31.6" textLength="193.2" class="c0">add-user-login › review</text>
+<text x="25.2" y="67.6" textLength="201.6" class="c1">design   decision 7 of 8</text>
+<text x="25.2" y="103.6" textLength="319.2" class="c0">Decision: Hash passwords with Argon2id</text>
+<text x="25.2" y="139.6" textLength="134.4" class="c4">**Scope: local**</text>
+<text x="25.2" y="175.6" textLength="579.6" class="c4">**Decision:** passwords are hashed with Bun's built-in `Bun.password`</text>
+<text x="25.2" y="193.6" textLength="92.4" class="c4">(Argon2id).</text>
+<text x="25.2" y="229.6" textLength="495.6" class="c4">**Rationale:** no extra dependency, and a vetted algorithm.</text>
+<text x="25.2" y="265.6" textLength="504" class="c4">**Alternatives considered:** bcrypt — needs a native module.</text>
+<text x="25.2" y="301.6" textLength="176.4" class="c4">**Conforms to:** none</text>
+<text x="277.2" y="337.6" textLength="184.8" class="c1">6 accepted · 2 pending</text>
+<text x="25.2" y="355.6" textLength="193.2" class="c5">Why take this decision?</text>
+<text x="25.2" y="373.6" textLength="184.8" class="c4">fits the ground rules_</text>
+<text x="42" y="391.6" textLength="529.2" class="c1">tab: [fits the ground rules] · serves the accepted requirements</text>
+<text x="42" y="409.6" textLength="218.4" class="c1">enter confirm · esc cancel</text>
+</svg>

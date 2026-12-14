@@ -176,7 +176,7 @@ lead: Review is the part most spec tools leave to your editor. In spec-tacular i
   columns: 2
   items:
     - { keys: [a], title: Accept, text: The requirement moves on. Your acceptance holds for the exact text you read. }
-    - { keys: [x], title: Reject, text: 'You are asked why, and the reason is kept with the change.' }
+    - { keys: [x], title: Reject, text: 'You are asked why. The reason is required, kept with the change and handed to the agent that revises it.' }
     - { keys: [d], title: Defer, text: 'Not now. It asks what would verify it, so the requirement waits with a reason instead of being lost.' }
     - { keys: [r], title: Revise with AI, text: 'Leave a short note. The agent rewrites only that requirement, you see the diff, and only that block changes.' }
   ---

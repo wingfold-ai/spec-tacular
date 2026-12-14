@@ -37,7 +37,7 @@ async function mount() {
         session={session()}
         findings={findings}
         onMarkExample={(f) => marked.push(f)}
-        onAccept={() => setSession((s) => decide(s, 'accepted'))}
+        onAccept={(note) => setSession((s) => decide(s, 'accepted', { note }))}
         onReject={() => {}} onDefer={() => {}} onSkip={() => {}}
         onEdit={() => {}} onMove={() => {}} onBack={() => {}}
       />

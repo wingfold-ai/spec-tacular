@@ -35,6 +35,7 @@ import {
 } from '../core/session.ts';
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import { currentItem, moveTo } from '../core/session.ts';
+import { loadProjectConfig } from '../core/project-config.ts';
 import { renderStop, type StopReport } from '../core/stops.ts';
 import { openInEditor, runInTerminal } from './editor.ts';
 import { JobPane, summarizeJobs } from './jobs.tsx';
@@ -2159,7 +2160,8 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
         <Panel title={`${session()!.change} › review`} grow focused>
           <ReviewScreen
             session={session()!}
-            onAccept={() => commit(decide(session()!, 'accepted'))}
+            onAccept={(note) => commit(decide(session()!, 'accepted', note ? { note } : {}))}
+            acceptReason={loadProjectConfig(props.input.root).review.acceptReason}
             onReject={(note) => commit(decide(session()!, 'rejected', { note }))}
             onDefer={(deferReason) => commit(decide(session()!, 'deferred', { deferReason }))}
             onSkip={() => commit(skipItem(session()!))}

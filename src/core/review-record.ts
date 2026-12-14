@@ -80,7 +80,7 @@ export function renderReviewRecord(queue: ChangeReviewQueue, extras: RecordExtra
     }
     lines.push('');
   };
-  section('Accepted', accepted, () => '');
+  section('Accepted', accepted, (r) => (r.review.note ? `why: ${oneLine(r.review.note)}` : ''));
   section('Rejected', rejected, (r) => (r.review.note ? `why: ${oneLine(r.review.note)}` : ''));
   section('Deferred', deferred, (r) => (r.review.deferReason ? `waits for: ${oneLine(r.review.deferReason)}` : ''));
   section('Not decided yet', pending, (r) => (r.drifted ? 'changed since it was reviewed' : ''));

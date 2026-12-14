@@ -20,6 +20,8 @@ import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import type { Revisable } from '../core/refine.ts';
 import { isRisk, missingFields } from '../core/risks.ts';
 import { isQuestion } from '../core/questions.ts';
+import { needsAcceptReason, quickReasons, recentReasons } from '../core/reasons.ts';
+import type { AcceptReason } from '../core/project-config.ts';
 import { lacksNegativeScenario, NO_NEGATIVE } from '../core/evidence.ts';
 import { formalLines, type FormalView } from '../core/formal/formal.ts';
 import type { RefineTurn, Refinement } from '../core/refine.ts';
@@ -31,7 +33,7 @@ import { RevisePanel } from './revise.tsx';
 import { ScrollArea } from './widgets.tsx';
 
 /** A decision that needs a typed reason before it is recorded. */
-export type PromptKind = 'reject' | 'defer';
+export type PromptKind = 'accept' | 'reject' | 'defer';
 
 /** Revising a requirement with the agent: what the screen needs for it. */
 export interface RefinePort {
@@ -69,7 +71,13 @@ export interface ReviewScreenProps {
   onPromote?: () => void;
   /** Whether the current item is a promotable design decision. */
   promotable?: boolean;
-  onAccept: () => void;
+  /** Records an acceptance, with why where one was asked for, else ''. */
+  onAccept: (reason: string) => void;
+  /**
+   * When `a` asks why (spec-tacular/config.yaml): on a design decision only
+   * (the default), on every item, or never.
+   */
+  acceptReason?: AcceptReason;
   onReject: (note: string) => void;
   onDefer: (reason: string) => void;
   onSkip: () => void;
@@ -164,22 +172,59 @@ export function ReviewScreen(props: ReviewScreenProps) {
     return word.charAt(0).toUpperCase() + word.slice(1);
   });
 
+  /** Where Tab and ↑/↓ are in the quick picks and the earlier reasons. */
+  const [pick, setPick] = createSignal(-1);
+  const [recall, setRecall] = createSignal(-1);
+  const picks = createMemo(() => {
+    const current = item();
+    return current && prompt() === 'accept' ? quickReasons(current.item) : [];
+  });
+  const recent = createMemo(() => (prompt() ? recentReasons(props.session.review) : []));
+
   const closePrompt = () => {
     setPrompt(null);
     setDraft('');
+    setPick(-1);
+    setRecall(-1);
+  };
+
+  const accept = () => {
+    const current = item();
+    if (!current) return;
+    if (!needsAcceptReason(current.item, props.acceptReason ?? 'decisions')) return props.onAccept('');
+    setPrompt('accept');
   };
 
   const submitPrompt = () => {
     const kind = prompt();
     const text = draft().trim();
     if (!kind) return;
-    // An empty reason is allowed for a rejection but not for a deferral: a
-    // deferred requirement leaves the change without ever being verified, so
-    // the register has to record what would verify it (problem-analysis §8).
-    if (kind === 'defer' && text === '') return;
+    // Every decision carries its reason: what was checked for an acceptance,
+    // what is wrong for a rejection (the revising agent gets it), what would
+    // verify it for a deferral (problem-analysis §8). An empty line is not one.
+    if (text === '') return;
     closePrompt();
-    if (kind === 'reject') props.onReject(text);
+    if (kind === 'accept') props.onAccept(text);
+    else if (kind === 'reject') props.onReject(text);
     else props.onDefer(text);
+  };
+
+  /** Tab: the next quick pick, into the line, to send or to edit. */
+  const nextPick = () => {
+    if (picks().length === 0) return;
+    const i = (pick() + 1) % picks().length;
+    setPick(i);
+    setRecall(-1);
+    setDraft(picks()[i]!);
+  };
+
+  /** ↑/↓: through the reasons given earlier in this review. */
+  const stepRecall = (delta: number) => {
+    if (recent().length === 0) return;
+    const i = Math.max(-1, Math.min(recent().length - 1, recall() + delta));
+    setRecall(i);
+    setPick(-1);
+    setDraft(i === -1 ? '' : recent()[i]!);
   };
 
   const openRevise = () => {
@@ -240,6 +285,9 @@ export function ReviewScreen(props: ReviewScreenProps) {
     if (prompt()) {
       if (isCancel(key)) closePrompt();
       else if (key.name === 'return' || key.name === 'enter') submitPrompt();
+      else if (key.name === 'tab') nextPick();
+      else if (key.name === 'up') stepRecall(1);
+      else if (key.name === 'down') stepRecall(-1);
       else line.edit(key);
       return;
     }
@@ -259,7 +307,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     if (key.ctrl) return;
 
     switch (key.name) {
-      case 'a': return props.onAccept();
+      case 'a': return accept();
       case 'x': return setPrompt('reject');
       case 'd': return setPrompt('defer');
       case 's': return props.onSkip();
@@ -454,15 +502,18 @@ export function ReviewScreen(props: ReviewScreenProps) {
 
       {/* Prompt, help, or the key hints — one at a time */}
       <Show when={prompt() && !revising()}>
-        <box style={{ paddingLeft: 1, paddingRight: 1 }}>
-          <text style={{ fg: THEME.warn }}>
-            {prompt() === 'reject' ? 'Why reject? ' : 'What would verify it? '}
+        <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
+          <text style={{ fg: prompt() === 'accept' ? THEME.ok : THEME.warn }}>
+            {prompt() === 'accept' ? (noun() === 'decision' ? 'Why take this decision?' : 'What did you check?') : prompt() === 'reject' ? 'Why reject?' : 'What would verify it?'}
           </text>
           <text style={{ fg: THEME.text }}>{withCursor(draft(), line.cursor(), '_')}</text>
+          <Show when={picks().length > 0}>
+            <text style={{ fg: THEME.dim }}>
+              {`  tab: ${picks().map((p, i) => (i === pick() ? `[${p}]` : p)).join(' · ')}`}
+            </text>
+          </Show>
           <text style={{ fg: THEME.dim }}>
-            {prompt() === 'defer' && draft().trim() === ''
-              ? '   (a reason is required)   esc cancel'
-              : '   enter confirm · esc cancel'}
+            {`${draft().trim() === '' ? '  a reason is required · ' : '  enter confirm · '}${recent().length > 0 ? '↑ an earlier reason · ' : ''}esc cancel`}
           </text>
         </box>
       </Show>
@@ -477,7 +528,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
 
       <Show when={!revising() && !prompt() && !marking() && help()}>
         <box style={{ flexDirection: 'column', paddingLeft: 1, paddingRight: 1 }}>
-          <text style={{ fg: THEME.text }}>a accept · x reject (asks why) · d defer (asks what would verify it)</text>
+          <text style={{ fg: THEME.text }}>{`a accept${{ always: ' (asks what you checked)', decisions: ' (a design decision asks why)', never: '' }[props.acceptReason ?? 'decisions']} · x reject (asks why) · d defer (asks what would verify it)`}</text>
+          <text style={{ fg: THEME.text }}>in a reason: tab a quick pick from the card · ↑/↓ a reason given earlier · enter records it</text>
           <text style={{ fg: THEME.text }}>r revise with AI: say what should change, see the diff, accept or ask again</text>
           <text style={{ fg: THEME.text }}>E or ctrl+e edit in $EDITOR · y copy it · s skip · n/p move · q back</text>
           <text style={{ fg: THEME.text }}>pgdn/pgup or the wheel scroll a long card · t shows its matrices · f all specificity flags · g the glossary</text>
