@@ -156,7 +156,7 @@ SHOTS = [
     {
         "name": "rv-crosscheck",
         "stage": "crosscheck",
-        "size": (COLS, 30),
+        "size": (COLS, 36),
         "steps": [
             *OPEN,
             *READ_PROPOSAL,
@@ -165,11 +165,11 @@ SHOTS = [
             sleep(1.0),
             keys("enter"),
             wait(r"question 1 of \d"),
-            keys("n", "n", "n", "n"),
+            keys("n", "n"),
             wait(r"Requirement: Session expiry"),
             settle(),
         ],
-        "alt": "A requirement on the review card with the cross-check's findings: it reaches beyond the proposal, quoted next to the proposal's own line, and it decides how long a session lasts, which no ground rule, ADR or spec settles, so that is asked in the questions round",
+        "alt": "A requirement on the review card, rated high risk with the reviewer agent's questions, then the cross-check's findings: it reaches beyond the proposal, quoted next to the proposal's own line, and it decides how long a session lasts, which no ground rule, ADR or spec settles, so that is asked in the questions round",
     },
     {
         "name": "rv-question-reveal",

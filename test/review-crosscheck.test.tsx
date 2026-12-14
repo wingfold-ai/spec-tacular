@@ -80,3 +80,17 @@ test('nothing found is not a verdict, and a check that could not run says why', 
   expect(await frame({ state: 'done', findings: [], asks: true })).toContain('cross-check: nothing found against the ground rules, ADRs, specs and proposal (not a verdict)');
   expect(await frame({ state: 'off', findings: null, asks: false, reason: 'claude not found' })).toContain('cross-check: not run (claude not found)');
 });
+
+test("the reviewer agent's risk and questions come first on the card", async () => {
+  const text = await frame({
+    state: 'done',
+    findings: [],
+    asks: true,
+    scrutiny: { risk: 'high', why: 'A wrong export loses the cents of every expense.', questions: ['What happens to half a franc?', 'Who reads the CSV, and do they expect cents?'] },
+  });
+  expect(text).toContain('risk high — A wrong export loses the cents of every expense.');
+  expect(text).toContain('a reviewer would ask:');
+  expect(text).toContain('? What happens to half a franc?');
+  expect(text).toContain('? Who reads the CSV, and do they expect cents?');
+  expect(text.indexOf('risk high')).toBeLessThan(text.indexOf('cross-check: nothing found'));
+});

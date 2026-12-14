@@ -301,16 +301,43 @@ CROSS_CHECK_FINDINGS = {
     ],
 }
 
+# And what the reviewer agent said of each: the risky ones come first.
+SCRUTINY = {
+    "Lock after repeated failures": {
+        "risk": "high",
+        "why": "Set wrong, it either locks users out or lets an attacker keep guessing.",
+        "questions": ["Can an attacker lock any user out by failing on purpose?"],
+    },
+    "Session expiry": {
+        "risk": "high",
+        "why": "A session that outlives its use lets anyone at a shared device read the notes.",
+        "questions": [
+            "Does any use of the session restart the 30 days, or only signing in?",
+            "What happens to a note being edited when the session ends?",
+        ],
+    },
+    "Sign in with email": {
+        "risk": "medium",
+        "why": "A wrong check refuses real users; it is visible at once.",
+        "questions": ["Is the email compared without regard to case?"],
+    },
+    "Sign out": {
+        "risk": "low",
+        "why": "A failure is seen at once and harms no data.",
+        "questions": ["Does signing out on one device end the other sessions too?"],
+    },
+}
+
 # Computes ids and hashes the way the app does, and stores the check.
 CROSS_CHECK_SCRIPT = """
 import { readFileSync } from 'node:fs';
 import { parseSpecFile } from 'REPO/src/core/requirements.ts';
 import { saveCrossCheck } from 'REPO/src/core/crosscheck.ts';
 const [root, file, change, raw] = process.argv.slice(2);
-const found = JSON.parse(raw);
+const { findings, scrutiny } = JSON.parse(raw);
 const items = {};
 for (const r of parseSpecFile(readFileSync(file, 'utf8'), 'auth', file).requirements) {
-  items[r.id] = { hash: r.hash, findings: found[r.name] ?? [], asks: true };
+  items[r.id] = { hash: r.hash, findings: findings[r.name] ?? [], asks: true, ...(scrutiny[r.name] ? { scrutiny: scrutiny[r.name] } : {}) };
 }
 saveCrossCheck(root, { change, checkedAt: '2026-01-15T10:00:00.000Z', items });
 """
@@ -367,7 +394,7 @@ def build(home: Path, stage: str, env: dict[str, str]) -> Path:
     # Every shot past the specs has a cross-check stored, as if an agent had
     # run it: nothing found, except in the stage that shows its findings.
     if STAGES.index("specs") <= upto:
-        found = CROSS_CHECK_FINDINGS if crosscheck else {}
+        found = {"findings": CROSS_CHECK_FINDINGS, "scrutiny": SCRUTINY} if crosscheck else {"findings": {}, "scrutiny": {}}
         script = home / "crosscheck.ts"
         script.write_text(CROSS_CHECK_SCRIPT.replace("REPO/", f"{REPO}/"))
         run(

@@ -40,7 +40,7 @@ import { currentItem, moveTo } from '../core/session.ts';
 import { loadProjectConfig } from '../core/project-config.ts';
 import { isQuestion, type Question } from '../core/questions.ts';
 import { recordGroundRule } from '../core/foundation.ts';
-import { findingsFor, type CrossCheck, type CrossFinding } from '../core/crosscheck.ts';
+import { findingsFor, scrutinyFor, type CrossCheck, type CrossFinding } from '../core/crosscheck.ts';
 import type { Comparison } from '../core/answers.ts';
 import { renderStop, type StopReport } from '../core/stops.ts';
 import { openInEditor, runInTerminal } from './editor.ts';
@@ -1224,6 +1224,8 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
     const asked = (c: CrossCheck | null) =>
       Object.values(c?.items ?? {}).reduce((n, e) => n + (e.asks ? e.findings.filter((f) => f.kind === 'untraced').length : 0), 0);
     const before = asked(stored);
+    const rated = (c: CrossCheck | null) => Object.values(c?.items ?? {}).filter((e) => e.scrutiny).length;
+    const ratedBefore = rated(stored);
     port
       .run(change)
       .then((check) => {
@@ -1235,9 +1237,13 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
         // place in it kept.
         setSession(refresh(current, props.input.reparse(change)));
         const added = asked(check) - before;
-        if (added > 0) {
-          setReviewNotice({ text: `The cross-check added ${added} question${added === 1 ? '' : 's'}: they come first in the queue, p goes back to them`, at: Date.now() });
+        const said: string[] = [];
+        if (added > 0) said.push(`${added} new question${added === 1 ? '' : 's'} from the cross-check, first in the queue (p goes back)`);
+        if (rated(check) > ratedBefore) {
+          const high = Object.values(check?.items ?? {}).filter((e) => e.scrutiny?.risk === 'high').length;
+          said.push(high > 0 ? `ranked by risk: ${high} high first` : 'ranked by risk: none high');
         }
+        if (said.length > 0) setReviewNotice({ text: said.join(' · '), at: Date.now() });
       })
       .catch((err: unknown) => {
         crossAgain.delete(change);
@@ -1254,7 +1260,14 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
     if (!entry) return undefined;
     const findings: CrossFinding[] | null = findingsFor(item.item, entry.check);
     const asks = entry.check?.items[item.item.id]?.asks ?? false;
-    return { state: entry.state, findings, asks, ...(entry.reason ? { reason: entry.reason } : {}) };
+    const scrutiny = scrutinyFor(item.item, entry.check);
+    return {
+      state: entry.state,
+      findings,
+      asks,
+      ...(scrutiny ? { scrutiny } : {}),
+      ...(entry.reason ? { reason: entry.reason } : {}),
+    };
   });
 
   const leaveReview = async () => {
