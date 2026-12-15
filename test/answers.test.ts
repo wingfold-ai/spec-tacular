@@ -6,7 +6,8 @@ import { parseSpecFile } from '../src/core/requirements.ts';
 import { emptyReview } from '../src/core/review.ts';
 import { renderReviewRecord } from '../src/core/review-record.ts';
 import type { ChangeReviewQueue } from '../src/core/change-review.ts';
-import { answerQuestion, decideLater, openSession } from '../src/core/session.ts';
+import { renderContext, type ContextBundle } from '../src/core/context.ts';
+import { answerQuestion, decide, decideLater, moveTo, openSession, questionLeftOpen } from '../src/core/session.ts';
 
 const SPEC = `## ADDED Requirements
 
@@ -83,5 +84,46 @@ describe('the record of blind answers', () => {
     expect(record).toContain('## Questions answered blind');
     expect(record).toMatch(/On “Amounts in cents”: How is a third of a cent rounded\? · you: round half to even · agent: Half up, to the nearest cent\. — different \(a half cent rounds down sometimes\); the requirement is revised/);
     expect(record).toMatch(/Are negative amounts allowed\? · agent: No; they are refused\. — left for later; the requirement is deferred/);
+  });
+});
+
+describe('a question left for later holds its requirement back', () => {
+  const at = (s: ReturnType<typeof openSession>, id: string) => s.items.find((i) => i.item.id === id)!;
+
+  test('even one accepted before the question came up', () => {
+    // An evaluation run: the requirement was accepted, its question left for
+    // later, and the requirement reached the baseline as if it were decided.
+    let session = openSession('c', withQuestions([req!]), emptyReview('c'));
+    session = decide(moveTo(session, 2), 'accepted');
+    expect(at(session, req!.id).state).toBe('accepted');
+    session = decideLater(moveTo(session, 1));
+    expect(at(session, req!.id).state).toBe('deferred');
+    expect(at(session, req!.id).review.deferReason).toBe('open question: Are negative amounts allowed?');
+  });
+
+  test('is not accepted while the question is open, and reopens once it is answered', () => {
+    let session = openSession('c', withQuestions([req!]), emptyReview('c'));
+    session = decideLater(moveTo(session, 1));
+    const held = moveTo(session, 2);
+    expect(questionLeftOpen(held, req!)?.question).toBe('Are negative amounts allowed?');
+    expect(at(decide(held, 'accepted'), req!.id).state).toBe('deferred');
+
+    session = answerQuestion(moveTo(session, 1), 'No, refused', { agreed: true });
+    expect(at(session, req!.id).state).toBe('pending');
+    expect(questionLeftOpen(session, req!)).toBeNull();
+    expect(at(decide(moveTo(session, 2), 'accepted'), req!.id).state).toBe('accepted');
+  });
+});
+
+describe('what the agents are told about a requirement held back by a question', () => {
+  test('it is undecided, not accepted in principle', () => {
+    let session = openSession('c', withQuestions([req!]), emptyReview('c'));
+    session = decideLater(moveTo(session, 1));
+    const deferred = session.items.filter((i) => i.state === 'deferred' && i.item.id === req!.id);
+    const text = renderContext({ foundation: [], decisions: [], accepted: [], deferred, missing: [] } as unknown as ContextBundle);
+    expect(text).toContain('# Requirements waiting on an open question');
+    expect(text).toContain('Do not\ndesign, plan or build an answer to it');
+    expect(text).toContain('- money: Amounts in cents (open question: Are negative amounts allowed?)');
+    expect(text).not.toContain('Accepted in principle');
   });
 });

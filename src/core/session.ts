@@ -9,7 +9,7 @@
  */
 
 import type { ReviewItem } from './requirements.ts';
-import { isQuestion } from './questions.ts';
+import { isQuestion, type Question } from './questions.ts';
 import {
   reconcile,
   setState,
@@ -134,6 +134,7 @@ export function decide(
 ): ReviewSession {
   const item = currentItem(session);
   if (!item) return session;
+  if (state === 'accepted' && questionLeftOpen(session, item.item)) return session;
 
   const review = setState(session.review, item.item, state, extra);
   const items = session.items.map((i) => i.item);
@@ -185,8 +186,25 @@ export function answerQuestion(
     ...(comparison.groundRule ? { groundRule: true } : {}),
     at: new Date().toISOString(),
   };
-  const answered = { ...session, review: { ...session.review, answers: { ...session.review.answers, [q.id]: record } } };
-  return decide(answered, 'accepted', { note: given });
+  let review: ChangeReview = { ...session.review, answers: { ...session.review.answers, [q.id]: record } };
+  // Answered at last: the requirement it held back is open again, to be
+  // read with the answer.
+  const parent = session.items.find((i) => i.item.id === q.parent);
+  if (parent?.state === 'deferred' && parent.review.deferReason === `${OPEN_QUESTION}${q.question}`) {
+    review = setState(review, parent.item, 'pending');
+  }
+  return decide({ ...session, review }, 'accepted', { note: given });
+}
+
+const OPEN_QUESTION = 'open question: ';
+
+/**
+ * A question of `item` left for later. While there is one, the requirement
+ * is not accepted: accepting it would build on an answer nobody gave.
+ */
+export function questionLeftOpen(session: ReviewSession, item: ReviewItem): Question | null {
+  const left = session.items.find((i) => isQuestion(i.item) && i.item.parent === item.id && i.state === 'deferred');
+  return left ? (left.item as Question) : null;
 }
 
 /**
@@ -200,8 +218,12 @@ export function decideLater(session: ReviewSession): ReviewSession {
   const q = current.item;
   let review = setState(session.review, q, 'deferred', { deferReason: 'left for later' });
   const parent = session.items.find((i) => i.item.id === q.parent);
-  if (parent && parent.state !== 'accepted') {
-    review = setState(review, parent.item, 'deferred', { deferReason: `open question: ${q.question}` });
+  // Accepted or not: an evaluation run accepted the requirement before its
+  // question came up, left the question for later, and the requirement went
+  // through design and archive into the baseline as if it were decided.
+  // Deferred, it diverts to the pending-validation register at archive.
+  if (parent) {
+    review = setState(review, parent.item, 'deferred', { deferReason: `${OPEN_QUESTION}${q.question}` });
   }
   review = {
     ...review,
