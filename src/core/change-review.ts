@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OpenSpecChangeStatus } from '../adapter/types.ts';
 import { loadDecisions } from './decisions.ts';
-import { withQuestions } from './questions.ts';
+import { questionsOf, withQuestions } from './questions.ts';
 import { crossCheckQuestions, loadCrossCheck, scrutinyFor } from './crosscheck.ts';
 import { byRisk } from './scrutiny.ts';
 import { loadRisks, type Risk } from './risks.ts';
@@ -138,14 +138,19 @@ export function loadChangeReview(
   // Where the reviewer agent rated them, the requirements a mistake would
   // cost most in come first; unrated ones keep their place after them.
   const ranked = byRisk(requirements, (r) => scrutinyFor(r, check)?.risk ?? null);
-  const extra = crossCheckQuestions(ranked, check);
+  const stored = loadReview(projectRoot, status.changeName);
+  const known = [
+    ...ranked.flatMap(questionsOf),
+    ...Object.entries(stored.answers ?? {}).map(([id, a]) => ({ id, question: a.question })),
+  ];
+  const extra = crossCheckQuestions(ranked, check, known);
   const items: ReviewItem[] = [...withQuestions(ranked, extra), ...risks];
   if (options.includeDecisions) items.push(...loadChangeDecisions(status));
   // Last, once implementing has written them: how each variable of the
   // change's matrices is bound to the code — reviewed like any other item.
   items.push(...changeHarnessItems(projectRoot, status.changeName, [...requirements, ...risks]));
 
-  const review = applyRenames(loadReview(projectRoot, status.changeName), renames);
+  const review = applyRenames(stored, renames);
   const reviewed = reconcile(items, review);
   const ofKind = (capability: (c: string) => boolean) =>
     summarize(reviewed.filter((r) => capability(r.item.capability)));

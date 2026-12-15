@@ -531,12 +531,24 @@ export function acceptRefinement(
   requirement: Revisable,
   block: string,
   reparse: () => ReviewItem[],
+  instructions: string[] = [],
 ): { ok: true; session: ReviewSession } | { ok: false; reason: string } {
   const before = session.items.map((i) => i.item);
   const written = writeRequirementBlock(requirement, block);
   if (!written.ok) return written;
   const after = reparse();
-  const { review, revisedId } = remapAfterRevision(session.review, before, after, requirement);
+  const remapped = remapAfterRevision(session.review, before, after, requirement);
+  const { revisedId } = remapped;
+  const asked = instructions.map((i) => i.trim()).filter(Boolean);
+  const review = asked.length === 0
+    ? remapped.review
+    : {
+        ...remapped.review,
+        revisions: {
+          ...remapped.review.revisions,
+          [revisedId]: [...(remapped.review.revisions?.[revisedId] ?? []), ...asked],
+        },
+      };
   const rebuilt = refresh({ ...session, review }, after);
   const at = rebuilt.items.findIndex((i) => i.item.id === revisedId);
   const next = at >= 0 ? moveTo(rebuilt, at) : rebuilt;

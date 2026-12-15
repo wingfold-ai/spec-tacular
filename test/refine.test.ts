@@ -219,6 +219,16 @@ describe('review state across a revision', () => {
     expect(other.drifted).toBe(false);
   });
 
+  test("keeps what the developer asked for, so the cross-check does not ask it back", () => {
+    const file = specFile();
+    const session = openSession('c', parse(file), emptyReview('c'));
+    const [timeout] = session.items.map((i) => i.item) as Requirement[];
+    const result = acceptRefinement(session, timeout!, REVISED, () => parse(file), ['make it configurable', ' ']);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.session.review.revisions).toEqual({ 'auth#session-timeout': ['make it configurable'] });
+  });
+
   test('a rename moves the cursor with it and leaves the old id behind', () => {
     const file = specFile();
     let session = openSession('c', parse(file), emptyReview('c'));
