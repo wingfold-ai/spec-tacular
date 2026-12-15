@@ -61,6 +61,11 @@ export interface ChangeReview {
    * record must not go with it.
    */
   answers?: Record<string, AnswerRecord>;
+  /**
+   * What the developer asked for in each accepted revision, by requirement
+   * id: their decisions, which the cross-check must not ask back.
+   */
+  revisions?: Record<string, string[]>;
 }
 
 /** One of the agent's questions, as it was answered in the review. */
@@ -155,6 +160,7 @@ export function loadReview(projectRoot: string, change: string): ChangeReview {
       cursor: parsed.cursor ?? null,
       ...(parsed.documents ? { documents: parsed.documents } : {}),
       ...(parsed.answers ? { answers: parsed.answers } : {}),
+      ...(parsed.revisions ? { revisions: parsed.revisions } : {}),
     };
   } catch {
     return emptyReview(change);

@@ -5,12 +5,14 @@ import {
   currentItem,
   decide,
   move,
+  moveTo,
   openSession,
   position,
   refresh,
   skip,
 } from '../src/core/session.ts';
 import { buildRevisionBundle } from '../src/core/revision.ts';
+import { questionsOf, withQuestions } from '../src/core/questions.ts';
 
 const SPEC = `## ADDED Requirements
 
@@ -195,5 +197,43 @@ describe('revision bundle', () => {
   test('handles a rejection with no reason given', () => {
     const s = decide(open(), 'rejected');
     expect(buildRevisionBundle('c', s.items).instruction).toContain('(none given)');
+  });
+});
+
+describe('open questions come first', () => {
+  const WITH_ASKED = SPEC.replace('SHALL beta.', 'SHALL beta.\n\n**Asked:** How many betas? — Two.').replace(
+    'SHALL gamma.',
+    'SHALL gamma.\n\n**Asked:** Which gamma? — The first.',
+  );
+  const queue = () => withQuestions(reqs(WITH_ASKED));
+
+  test('a decision on a requirement goes back to an open question', () => {
+    // An evaluation run revised a requirement with an answer and was then led
+    // through the requirements: ten questions came after their requirement.
+    let s = openSession('c', queue(), emptyReview('c'));
+    s = decide(s, 'accepted'); // the first question
+    s = moveTo(s, 2); // Alpha, as after a revision
+    s = decide(s, 'accepted');
+    expect(currentItem(s)!.item.name).toBe('Which gamma?');
+  });
+
+  test('a question passed with s is not forced back', () => {
+    let s = openSession('c', queue(), emptyReview('c'));
+    s = skip(s);
+    expect(currentItem(s)!.item.name).toBe('Which gamma?');
+    s = skip(s);
+    expect(currentItem(s)!.item.name).toBe('Alpha');
+    s = decide(s, 'accepted');
+    expect(currentItem(s)!.item.name).toBe('Beta');
+  });
+
+  test('the position counts within its kind', () => {
+    const s = openSession('c', queue(), emptyReview('c'));
+    expect(position(s)).toEqual({ index: 1, total: 2 });
+    expect(position(moveTo(s, 3))).toEqual({ index: 2, total: 3 });
+    // Questions added ahead do not move a requirement's number.
+    const more = refresh(moveTo(s, 3), [...questionsOf(reqs(WITH_ASKED)[2]!), ...queue()]);
+    expect(currentItem(more)!.item.name).toBe('Beta');
+    expect(position(more)).toEqual({ index: 2, total: 3 });
   });
 });
