@@ -20,7 +20,7 @@ import {
   writeRequirementBlock,
   type RefineContext,
 } from '../src/core/refine.ts';
-import { capabilityFromPath, parseSpecFile, type Requirement } from '../src/core/requirements.ts';
+import { capabilityFromPath, parseSpecFile, type Requirement, type ReviewItem } from '../src/core/requirements.ts';
 import { emptyReview } from '../src/core/review.ts';
 import { currentItem, decide, moveTo, openSession } from '../src/core/session.ts';
 
@@ -219,6 +219,16 @@ describe('review state across a revision', () => {
     expect(other.drifted).toBe(false);
   });
 
+  test("keeps what the developer asked for, so the cross-check does not ask it back", () => {
+    const file = specFile();
+    const session = openSession('c', parse(file), emptyReview('c'));
+    const [timeout] = session.items.map((i) => i.item) as Requirement[];
+    const result = acceptRefinement(session, timeout!, REVISED, () => parse(file), ['make it configurable', ' ']);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.session.review.revisions).toEqual({ 'auth#session-timeout': ['make it configurable'] });
+  });
+
   test('a rename moves the cursor with it and leaves the old id behind', () => {
     const file = specFile();
     let session = openSession('c', parse(file), emptyReview('c'));
@@ -251,6 +261,49 @@ describe('review state across a revision', () => {
     expect(review.requirements['auth#session-timeout']?.hash).toBe(after[1]!.hash);
     expect(review.requirements['auth#idle-timeout']?.state).toBe('pending');
     expect(review.requirements['auth#session-timeout~2']).toBeUndefined();
+  });
+
+  test('a queue ranked by risk, with questions in it, leaves the other acceptances alone', () => {
+    // An evaluation run: accepting one revision put five accepted requirements
+    // back to "changed since you accepted it". The queue holds questions that
+    // carry their requirement's file, and ranks requirements by risk; the
+    // revised one lost its rating and moved, and states followed positions.
+    const third = SPEC.replace('## Notes', `### Requirement: Sign out
+The system SHALL end the session when the user signs out.
+
+#### Scenario: Sign out
+- **WHEN** a user signs out
+- **THEN** their session ends
+
+## Notes`);
+    const file = specFile(third);
+    const [timeout, remember, signOut] = parse(file);
+    const question = (of: Requirement): ReviewItem => ({
+      ...of,
+      id: `questions#${of.id.replace('#', '--')}--1`,
+      capability: 'questions',
+      name: 'Which timeout?',
+      hash: 'sha256:q',
+    });
+    // Ranked: questions first, then the riskiest. Timeout is rated high.
+    const before: ReviewItem[] = [question(timeout!), timeout!, signOut!, remember!];
+    let session = openSession('c', before, emptyReview('c'));
+    for (const at of [1, 2, 3]) session = decide(moveTo(session, at), 'accepted');
+
+    // Revised, it has no rating yet and goes to the end.
+    const result = acceptRefinement(moveTo(session, 1), timeout!, REVISED, () => {
+      const [t, r, s] = parse(file);
+      return [question(t!), s!, r!, t!];
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const state = (id: string) => result.session.items.find((i) => i.item.id === id)!;
+    expect(state(remember!.id).state).toBe('accepted');
+    expect(state(remember!.id).drifted).toBe(false);
+    expect(state(signOut!.id).state).toBe('accepted');
+    expect(state(signOut!.id).drifted).toBe(false);
+    expect(state(timeout!.id).state).toBe('pending');
+    expect(currentItem(result.session)!.item.id).toBe(timeout!.id);
   });
 });
 

@@ -496,7 +496,13 @@ export function remapAfterRevision(
   after: ReviewItem[],
   revised: ReviewItem,
 ): { review: ChangeReview; revisedId: string } {
-  const inFile = (items: ReviewItem[]) => items.filter((i) => i.file === revised.file);
+  // The queue is not the file: questions about a requirement carry its file
+  // too, and requirements are ranked by risk, which a revision changes. Only
+  // the file's own blocks, in the file's order, line up by position.
+  const inFile = (items: ReviewItem[]) =>
+    items
+      .filter((i) => i.file === revised.file && i.capability === revised.capability)
+      .sort((a, b) => a.line - b.line);
   const was = inFile(before);
   const now = inFile(after);
   const at = was.findIndex((i) => i.id === revised.id);
@@ -504,9 +510,11 @@ export function remapAfterRevision(
   if (!revisedNow) return { review, revisedId: revised.id };
 
   const requirements = { ...review.requirements };
+  // Only the revised block's text changed. A block whose text changed too is
+  // not the same block, and its state stays where it was.
   const moved = was
-    .map((item, i) => ({ from: item.id, to: now[i]!.id, entry: review.requirements[item.id] }))
-    .filter((m) => m.from !== m.to);
+    .map((item, i) => ({ from: item.id, to: now[i]!.id, entry: review.requirements[item.id], same: i === at || item.hash === now[i]!.hash }))
+    .filter((m) => m.same && m.from !== m.to);
   for (const m of moved) delete requirements[m.from];
   for (const m of moved) if (m.entry) requirements[m.to] = m.entry;
 
@@ -523,12 +531,24 @@ export function acceptRefinement(
   requirement: Revisable,
   block: string,
   reparse: () => ReviewItem[],
+  instructions: string[] = [],
 ): { ok: true; session: ReviewSession } | { ok: false; reason: string } {
   const before = session.items.map((i) => i.item);
   const written = writeRequirementBlock(requirement, block);
   if (!written.ok) return written;
   const after = reparse();
-  const { review, revisedId } = remapAfterRevision(session.review, before, after, requirement);
+  const remapped = remapAfterRevision(session.review, before, after, requirement);
+  const { revisedId } = remapped;
+  const asked = instructions.map((i) => i.trim()).filter(Boolean);
+  const review = asked.length === 0
+    ? remapped.review
+    : {
+        ...remapped.review,
+        revisions: {
+          ...remapped.review.revisions,
+          [revisedId]: [...(remapped.review.revisions?.[revisedId] ?? []), ...asked],
+        },
+      };
   const rebuilt = refresh({ ...session, review }, after);
   const at = rebuilt.items.findIndex((i) => i.item.id === revisedId);
   const next = at >= 0 ? moveTo(rebuilt, at) : rebuilt;
