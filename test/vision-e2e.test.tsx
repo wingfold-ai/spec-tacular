@@ -472,6 +472,38 @@ describe('an agent’s draft', () => {
     expect(ui.frame()).toContain('› Let users rooms boo▏');
   });
 
+  test('a finished draft is never shown as stopped, and opening by itself does not take enter', async () => {
+    // An evaluation run: reading the change again takes OpenSpec a moment, and
+    // in that moment the finished draft read as "stopped without writing it".
+    // Its enter on "Why it stopped" landed on the design as it opened, and
+    // accepted it unseen.
+    const ui = await mountApp({ baseline: true });
+    mounted.push(ui);
+    await ui.press('return');
+    ui.settleGroundRules();
+    await ui.press('c', { ctrl: true });
+    await ui.press('n');
+    await ui.type('Let users book rooms');
+    await ui.press('return');
+    await ui.press('return');
+    await ui.press('return');
+    ui.slowReload(1500);
+    ui.finishJob('book-rooms', 'proposal', '# Proposal\n\nBody.\n');
+    for (let waited = 0; waited < 4000; waited += 250) {
+      await ui.settle(250);
+      expect(ui.frame()).not.toContain('stopped');
+    }
+    expect(ui.frame()).toContain('book-rooms › proposal');
+    expect(ui.frame()).not.toContain('enter go');
+
+    await ui.press('return');
+    expect(ui.frame()).toContain('book-rooms › proposal');
+    expect(ui.frame()).not.toContain('is accepted');
+    await ui.press('a');
+    await ui.settle(50);
+    expect(ui.frame()).toContain('accepted — w drafts the specs');
+  });
+
   test('a proposal left unread is the next step, and blocks the specs', async () => {
     const ui = await mountApp({ baseline: true });
     mounted.push(ui);
