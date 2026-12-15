@@ -394,15 +394,22 @@ export async function runCrossCheck(options: {
   if (todo.length === 0 && unscrutinized.length === 0) return previous;
 
   const proposal = options.proposalPath ? read(options.proposalPath) || null : null;
+  const sources = gatherSources(options.projectRoot, options.proposalPath);
+  const decided = decidedInReview(options.review, options.items);
   const [found, doubted]: [Record<string, CrossCheckEntry>, Record<string, Scrutiny>] = await Promise.all([
     todo.length === 0
       ? Promise.resolve({})
-      : options.ask(buildCrossCheckPrompt(todo, gatherSources(options.projectRoot, options.proposalPath), decidedInReview(options.review, options.items))).then((raw) =>
+      : options.ask(buildCrossCheckPrompt(todo, sources, decided)).then((raw) =>
           parseCrossCheck(raw, todo, options.review),
         ),
     unscrutinized.length === 0
       ? Promise.resolve({})
-      : options.scrutinize!(buildScrutinyPrompt(unscrutinized, proposal, options.consequence ?? null)).then(
+      : options.scrutinize!(
+          buildScrutinyPrompt(unscrutinized, proposal, options.consequence ?? null, {
+            review: decided,
+            groundRules: sources.filter((s) => s.name.startsWith('foundation/')),
+          }),
+        ).then(
           (raw) => parseScrutiny(raw, unscrutinized),
           // Without it the findings still count; it is asked again next time.
           () => ({}) as Record<string, Scrutiny>,
