@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { answerInstruction, buildComparePrompt, parseComparison } from '../src/core/answers.ts';
 import { vagueTerms } from '../src/core/formal/formal.ts';
-import { questionsOf, withQuestions } from '../src/core/questions.ts';
+import { migrateQuestionIds, questionsOf, withQuestions } from '../src/core/questions.ts';
 import { parseSpecFile } from '../src/core/requirements.ts';
-import { emptyReview } from '../src/core/review.ts';
+import { emptyReview, setState } from '../src/core/review.ts';
 import { renderReviewRecord } from '../src/core/review-record.ts';
 import type { ChangeReviewQueue } from '../src/core/change-review.ts';
 import { renderContext, type ContextBundle } from '../src/core/context.ts';
-import { answerQuestion, decide, decideLater, moveTo, openSession, questionLeftOpen } from '../src/core/session.ts';
+import { answerQuestion, backToQuestions, currentItem, decide, decideLater, moveTo, openSession, questionLeftOpen, questionUnanswered } from '../src/core/session.ts';
 
 const SPEC = `## ADDED Requirements
 
@@ -93,8 +93,8 @@ describe('a question left for later holds its requirement back', () => {
   test('even one accepted before the question came up', () => {
     // An evaluation run: the requirement was accepted, its question left for
     // later, and the requirement reached the baseline as if it were decided.
-    let session = openSession('c', withQuestions([req!]), emptyReview('c'));
-    session = decide(moveTo(session, 2), 'accepted');
+    // Accepted as an earlier version allowed, or before a cross-check added the question.
+    let session = openSession('c', withQuestions([req!]), setState(emptyReview('c'), req!, 'accepted'));
     expect(at(session, req!.id).state).toBe('accepted');
     session = decideLater(moveTo(session, 1));
     expect(at(session, req!.id).state).toBe('deferred');
@@ -111,6 +111,10 @@ describe('a question left for later holds its requirement back', () => {
     session = answerQuestion(moveTo(session, 1), 'No, refused', { agreed: true });
     expect(at(session, req!.id).state).toBe('pending');
     expect(questionLeftOpen(session, req!)).toBeNull();
+    // Its other question is still unanswered: that holds it too.
+    expect(questionUnanswered(session, req!)?.question).toBe('How is a third of a cent rounded?');
+    expect(at(decide(moveTo(session, 2), 'accepted'), req!.id).state).toBe('pending');
+    session = answerQuestion(moveTo(session, 0), 'Half up', { agreed: true });
     expect(at(decide(moveTo(session, 2), 'accepted'), req!.id).state).toBe('accepted');
   });
 });
@@ -125,5 +129,40 @@ describe('what the agents are told about a requirement held back by a question',
     expect(text).toContain('Do not\ndesign, plan or build an answer to it');
     expect(text).toContain('- money: Amounts in cents (open question: Are negative amounts allowed?)');
     expect(text).not.toContain('Accepted in principle');
+  });
+});
+
+describe('ids of questions', () => {
+  test('come from their words, so removing one does not hand its answer to the next', () => {
+    // An evaluation run: a revision removed question 2's line, and question
+    // 3 took its number, its answer and a "changed since you accepted it".
+    const [a, b] = questionsOf(req!);
+    expect(a!.id).toBe('questions#money--amounts-in-cents--how-is-a-third-of-a-cent-rounded');
+    const [r2] = parseSpecFile(SPEC.replace(/\*\*Asked:\*\* How is a third[^\n]*\n/, ''), 'money', '/p/spec.md').requirements;
+    expect(questionsOf(r2!).map((q) => q.id)).toEqual([b!.id]);
+  });
+
+  test('decisions stored under the old numbered ids move to the new ones', () => {
+    const [a, b] = questionsOf(req!);
+    const review = {
+      ...emptyReview('c'),
+      requirements: { 'questions#money--amounts-in-cents--2': { state: 'accepted' as const, hash: b!.hash, reviewedAt: '' } },
+      answers: { 'questions#money--amounts-in-cents--2': { question: b!.question, requirement: 'Amounts in cents', agent: 'x', given: 'No', at: '' } },
+    };
+    const moved = migrateQuestionIds(review, [a!, b!]);
+    expect(moved.requirements[b!.id]?.state).toBe('accepted');
+    expect(moved.answers?.[b!.id]?.given).toBe('No');
+    expect(moved.answers?.['questions#money--amounts-in-cents--2']).toBeUndefined();
+    expect(moved.requirements[a!.id]).toBeUndefined();
+  });
+});
+
+describe('after a revision is written', () => {
+  test('the review goes back to the questions still open', () => {
+    let session = openSession('c', withQuestions([req!]), emptyReview('c'));
+    session = answerQuestion(session, 'Half up', { agreed: true });
+    expect(currentItem(backToQuestions(moveTo(session, 2)))!.item.name).toBe('Are negative amounts allowed?');
+    session = answerQuestion(moveTo(session, 1), 'No', { agreed: true });
+    expect(currentItem(backToQuestions(moveTo(session, 2)))!.item.id).toBe(req!.id);
   });
 });

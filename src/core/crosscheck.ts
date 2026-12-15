@@ -23,7 +23,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { acceptedAdrs } from './decisions.ts';
-import { QUESTION_CAPABILITY, type Question } from './questions.ts';
+import { QUESTION_CAPABILITY, questionIds, type Question } from './questions.ts';
 import { hashBlock, isRequirement, type Requirement, type ReviewItem } from './requirements.ts';
 import type { ChangeReview } from './review.ts';
 import { buildScrutinyPrompt, parseScrutiny, type ConsequenceNote, type Scrutiny } from './scrutiny.ts';
@@ -323,10 +323,11 @@ export function crossCheckQuestions(
   return requirements.filter(isRequirement).flatMap((r) => {
     const entry = check.items[r.id];
     if (!entry || entry.hash !== r.hash || !entry.asks) return [];
+    const ids = questionIds(`${QUESTION_CAPABILITY}#xc--${r.id.replace('#', '--')}--`);
     return entry.findings
       .filter((f) => f.kind === 'untraced' && f.question)
-      .map((f, i): Question => ({
-        id: `${QUESTION_CAPABILITY}#xc--${r.id.replace('#', '--')}--${i + 1}`,
+      .map((f): Question => ({
+        id: ids(f.question!),
         capability: QUESTION_CAPABILITY,
         name: f.question!,
         text: 'The cross-check found this rule in a requirement, settled by none of the ground rules, ADRs, specs or the proposal. Answer it yourself: what the requirement assumes stays hidden until you have.',
