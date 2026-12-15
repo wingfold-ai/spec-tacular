@@ -36,7 +36,7 @@ import {
   type ReviewSession,
 } from '../core/session.ts';
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
-import { currentItem, moveTo } from '../core/session.ts';
+import { backToQuestions, currentItem, moveTo } from '../core/session.ts';
 import { loadProjectConfig } from '../core/project-config.ts';
 import { isQuestion, type Question } from '../core/questions.ts';
 import { recordGroundRule } from '../core/foundation.ts';
@@ -279,6 +279,8 @@ interface OpenDocument {
   artifact: string;
   file: string;
   content: string;
+  /** Opened because its draft finished, not by a key. */
+  unprompted?: boolean;
 }
 
 const STAGE_COLOR: Record<StageState, string> = {
@@ -801,22 +803,30 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
   }, 4000);
   onCleanup(() => clearInterval(followSessions));
 
+  /** While a finished job's files are being read again. */
+  let following = false;
   const poll = setInterval(() => {
     const before = jobs();
-    if (!before.some((j) => j.status === 'running')) return;
+    if (following || !before.some((j) => j.status === 'running')) return;
     const after = props.input.listJobs();
-    setJobs(after);
     const finished = after.filter(
       (j) => j.status !== 'running' && before.find((b) => b.id === j.id)?.status === 'running',
     );
-    if (finished.length === 0) return;
+    if (finished.length === 0) return setJobs(after);
     const last = finished[finished.length - 1]!;
-    setNotice(
-      last.status === 'succeeded'
-        ? `✦ The ${last.artifact} of ${last.change} is drafted`
-        : `${last.change}/${last.artifact} ${last.status} — ctrl+j shows its log`,
-    );
+    // The change is read again before the finished job is shown as finished:
+    // a finished draft next to the stage as it was before it read as "stopped
+    // without writing it". An evaluation run was told so after every draft,
+    // and its last message ("I wrote the design …") was kept as the reason.
+    following = true;
     void reload().then(() => {
+      following = false;
+      setJobs(after);
+      setNotice(
+        last.status === 'succeeded'
+          ? `✦ The ${last.artifact} of ${last.change} is drafted`
+          : `${last.change}/${last.artifact} ${last.status} — ctrl+j shows its log`,
+      );
       // Exit 0 is not proof of work: an agent can finish without writing the
       // file (denied, confused, out of turns). Say so rather than showing the
       // same next step again as if nothing had happened.
@@ -915,7 +925,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
       if (!justDrafted) setNotice(result.reason);
       return;
     }
-    setDoc({ change, artifact, file: result.file, content: result.content });
+    setDoc({ change, artifact, file: result.file, content: result.content, ...(justDrafted ? { unprompted: true } : {}) });
     setScreen('document');
   };
 
@@ -1671,7 +1681,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
             return { ok: false, reason: `written, but not the glossary: ${(err as Error).message}` };
           }
         }
-        commit(result.session);
+        commit(backToQuestions(result.session));
         // The revised text is checked again: the old findings were about the old one.
         startCrossCheck(current.change);
         return { ok: true };
@@ -1953,6 +1963,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
           content={doc()!.content}
           actions={docActions()}
           onRedraft={(feedback) => void redraft(feedback)}
+          unprompted={doc()!.unprompted}
           onClose={closeDoc}
         />
       </Show>

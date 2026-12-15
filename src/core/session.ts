@@ -167,7 +167,7 @@ export function decide(
 ): ReviewSession {
   const item = currentItem(session);
   if (!item) return session;
-  if (state === 'accepted' && questionLeftOpen(session, item.item)) return session;
+  if (state === 'accepted' && (questionLeftOpen(session, item.item) || questionUnanswered(session, item.item))) return session;
 
   const review = setState(session.review, item.item, state, extra);
   const items = session.items.map((i) => i.item);
@@ -247,6 +247,28 @@ const OPEN_QUESTION = 'open question: ';
 export function questionLeftOpen(session: ReviewSession, item: ReviewItem): Question | null {
   const left = session.items.find((i) => isQuestion(i.item) && i.item.parent === item.id && i.state === 'deferred');
   return left ? (left.item as Question) : null;
+}
+
+/**
+ * A question of `item` not answered yet. Accepting the requirement first
+ * would read the answer off its text: an evaluation run accepted one while a
+ * cross-check question on it was open, and the question was never asked.
+ */
+export function questionUnanswered(session: ReviewSession, item: ReviewItem): Question | null {
+  const open = session.items.find((i) => isQuestion(i.item) && i.item.parent === item.id && isOpen(i));
+  return open ? (open.item as Question) : null;
+}
+
+/**
+ * The cursor on the next open question, after a revision is written: a
+ * revision made from an answer would otherwise lead on through the
+ * requirements, past the questions still waiting. The revised requirement
+ * comes up again after them. Without one, the session is returned as it is.
+ */
+export function backToQuestions(session: ReviewSession): ReviewSession {
+  const passed = new Set(session.passed ?? []);
+  const at = session.items.findIndex((i) => isQuestion(i.item) && isOpen(i) && !passed.has(i.item.id));
+  return at === -1 ? session : withCursor(session, at);
 }
 
 /**

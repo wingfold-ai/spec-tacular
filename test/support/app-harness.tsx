@@ -119,6 +119,8 @@ export async function mountApp(
   const writtenIn = (p: ChangePipeline) => p.stages.filter((s) => s.state === 'written' || s.state === 'accepted').map((s) => s.id);
   /** What the app asked to have warmed, in order. */
   const warmed: string[] = [];
+  /** How long reading the changes again takes; the real one runs OpenSpec. */
+  let reloadDelay = 0;
   const interviewer = new VisionInterviewer(root, options.visionAsk ?? (() => Promise.reject(new Error('no model'))));
 
   const input: TuiInput = {
@@ -141,7 +143,10 @@ export async function mountApp(
       write: async () => ({ ok: false, reason: 'no clipboard in this test' }),
     },
     lintConfig: { allow: [] } as unknown as TuiInput['lintConfig'],
-    reloadPipelines: async () => [...changes],
+    reloadPipelines: async () => {
+      if (reloadDelay > 0) await new Promise((r) => setTimeout(r, reloadDelay));
+      return [...changes];
+    },
     listJobs: () => jobs.map((j) => ({ ...j })),
     tailJob: (job) => [`working on ${job.artifact}…`, 'reading the ground rules'],
     cancelJob: () => {},
@@ -229,6 +234,10 @@ export async function mountApp(
     docs,
     warmed,
     settle,
+    /** Makes reading the changes again take `ms`, as OpenSpec does. */
+    slowReload: (ms: number) => {
+      reloadDelay = ms;
+    },
     /** Pretends an agent finished writing `artifact` of `change`. */
     finishJob: (change: string, artifact: string, content: string) => {
       const job = jobs.find((j) => j.change === change && j.artifact === artifact && j.status === 'running');

@@ -198,7 +198,7 @@ import { projectStage, schemaInstalled, validateChangeName } from './core/guide.
 import { ArchiveBlockedError, planArchive, prepareArchive } from './core/archive.ts';
 import { loadRegister, registerPath } from './core/pending.ts';
 import { verifyRequirement } from './core/verify.ts';
-import { refineContext } from './core/refine.ts';
+import { questionsLeftOpen, refineContext } from './core/refine.ts';
 import {
   completeSlice,
   loadRoadmap,
@@ -2380,7 +2380,8 @@ async function main(): Promise<number> {
         propose: async (change, item, turns, instruction) => {
           const root = statuses.get(change)?.changeRoot;
           if (!assistants?.refiner || !root) throw new Error(assistants?.advisorNote ?? `${change} is gone`);
-          return assistants.refiner.propose(refineContext(root, item, args.cwd), turns, instruction);
+          const open = questionsLeftOpen(loadReview(args.cwd, change), item);
+          return assistants.refiner.propose(refineContext(root, item, args.cwd, open), turns, instruction);
         },
       },
       crossCheck: {

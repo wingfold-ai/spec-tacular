@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OpenSpecChangeStatus } from '../adapter/types.ts';
 import { loadDecisions } from './decisions.ts';
-import { questionsOf, withQuestions } from './questions.ts';
+import { migrateQuestionIds, questionsOf, withQuestions } from './questions.ts';
 import { crossCheckQuestions, loadCrossCheck, scrutinyFor } from './crosscheck.ts';
 import { byRisk } from './scrutiny.ts';
 import { loadRisks, type Risk } from './risks.ts';
@@ -138,9 +138,12 @@ export function loadChangeReview(
   // Where the reviewer agent rated them, the requirements a mistake would
   // cost most in come first; unrated ones keep their place after them.
   const ranked = byRisk(requirements, (r) => scrutinyFor(r, check)?.risk ?? null);
-  const stored = loadReview(projectRoot, status.changeName);
+  const asked = ranked.flatMap(questionsOf);
+  // Decisions on questions numbered by position, as earlier versions did,
+  // move to their ids from their words before anything compares ids.
+  const stored = migrateQuestionIds(loadReview(projectRoot, status.changeName), [...asked, ...crossCheckQuestions(ranked, check)]);
   const known = [
-    ...ranked.flatMap(questionsOf),
+    ...asked,
     ...Object.entries(stored.answers ?? {}).map(([id, a]) => ({ id, question: a.question })),
   ];
   const extra = crossCheckQuestions(ranked, check, known);

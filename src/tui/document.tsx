@@ -50,6 +50,13 @@ export interface DocumentViewProps {
   /** The redraft button, and the question over its input, where they differ. */
   redraftLabel?: string;
   redraftPrompt?: string;
+  /**
+   * Opened by itself, not by a key: no button is focused, so enter does
+   * nothing until one is picked. An evaluation run pressed enter on the
+   * overview's button just as a drafted design opened over it, and accepted
+   * a design it never saw.
+   */
+  unprompted?: boolean;
   onClose: () => void;
 }
 
@@ -112,7 +119,7 @@ export function DocumentView(props: DocumentViewProps) {
   const dims = useTerminalDimensions();
   const contentWidth = useContentWidth();
   const [top, setTop] = createSignal(0);
-  const [focus, setFocus] = createSignal(0);
+  const [focus, setFocus] = createSignal(props.unprompted ? -1 : 0);
   /** The question being answered, while the developer types; its text is the line's. */
   const [asking, setAsking] = createSignal<Asking | null>(null);
   const line = createLine();
@@ -180,7 +187,7 @@ export function DocumentView(props: DocumentViewProps) {
     if (key.name === 'g') return setTop(key.shift ? maxTop() : 0);
     if (key.name === 'y' && !key.ctrl) return copy(props.content, `the ${props.title.split(' › ').pop() ?? 'document'}`);
     if (key.name === 'right' || key.name === 'tab') return setFocus((f) => (f + 1) % buttons().length);
-    if (key.name === 'left') return setFocus((f) => (f - 1 + buttons().length) % buttons().length);
+    if (key.name === 'left') return setFocus((f) => (f <= 0 ? buttons().length : f) - 1);
     if (isEnter(key)) return buttons()[focus()]?.run();
     // Keys as on every screen (input.ts: KEYS); `f`, as redrafting used to be.
     const pressed = isEditor(key) ? 'ctrl+e' : isRevise(key) || key.name === 'f' ? 'r' : key.ctrl ? null : key.name;
@@ -231,7 +238,9 @@ export function DocumentView(props: DocumentViewProps) {
         keys={
           feedback() !== null
             ? [['enter', asking()?.verb ?? 'go'], ['ctrl+v', 'paste'], ['ctrl+c', 'cancel']]
-            : [['↑↓', 'scroll'], ['space', 'page'], ['←→', 'action'], ['enter', 'go'], ['y', 'copy'], ['q', 'back']]
+            : focus() < 0
+              ? [['↑↓', 'scroll'], ['space', 'page'], ['←→', 'pick an action'], ['y', 'copy'], ['q', 'back']]
+              : [['↑↓', 'scroll'], ['space', 'page'], ['←→', 'action'], ['enter', 'go'], ['y', 'copy'], ['q', 'back']]
         }
       />
     </box>

@@ -23,7 +23,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { acceptedAdrs } from './decisions.ts';
-import { QUESTION_CAPABILITY, type Question } from './questions.ts';
+import { QUESTION_CAPABILITY, questionIds, type Question } from './questions.ts';
 import { hashBlock, isRequirement, type Requirement, type ReviewItem } from './requirements.ts';
 import type { ChangeReview } from './review.ts';
 import { buildScrutinyPrompt, parseScrutiny, type ConsequenceNote, type Scrutiny } from './scrutiny.ts';
@@ -323,10 +323,11 @@ export function crossCheckQuestions(
   return requirements.filter(isRequirement).flatMap((r) => {
     const entry = check.items[r.id];
     if (!entry || entry.hash !== r.hash || !entry.asks) return [];
+    const ids = questionIds(`${QUESTION_CAPABILITY}#xc--${r.id.replace('#', '--')}--`);
     return entry.findings
       .filter((f) => f.kind === 'untraced' && f.question)
-      .map((f, i): Question => ({
-        id: `${QUESTION_CAPABILITY}#xc--${r.id.replace('#', '--')}--${i + 1}`,
+      .map((f): Question => ({
+        id: ids(f.question!),
         capability: QUESTION_CAPABILITY,
         name: f.question!,
         text: 'The cross-check found this rule in a requirement, settled by none of the ground rules, ADRs, specs or the proposal. Answer it yourself: what the requirement assumes stays hidden until you have.',
@@ -394,15 +395,22 @@ export async function runCrossCheck(options: {
   if (todo.length === 0 && unscrutinized.length === 0) return previous;
 
   const proposal = options.proposalPath ? read(options.proposalPath) || null : null;
+  const sources = gatherSources(options.projectRoot, options.proposalPath);
+  const decided = decidedInReview(options.review, options.items);
   const [found, doubted]: [Record<string, CrossCheckEntry>, Record<string, Scrutiny>] = await Promise.all([
     todo.length === 0
       ? Promise.resolve({})
-      : options.ask(buildCrossCheckPrompt(todo, gatherSources(options.projectRoot, options.proposalPath), decidedInReview(options.review, options.items))).then((raw) =>
+      : options.ask(buildCrossCheckPrompt(todo, sources, decided)).then((raw) =>
           parseCrossCheck(raw, todo, options.review),
         ),
     unscrutinized.length === 0
       ? Promise.resolve({})
-      : options.scrutinize!(buildScrutinyPrompt(unscrutinized, proposal, options.consequence ?? null)).then(
+      : options.scrutinize!(
+          buildScrutinyPrompt(unscrutinized, proposal, options.consequence ?? null, {
+            review: decided,
+            groundRules: sources.filter((s) => s.name.startsWith('foundation/')),
+          }),
+        ).then(
           (raw) => parseScrutiny(raw, unscrutinized),
           // Without it the findings still count; it is asked again next time.
           () => ({}) as Record<string, Scrutiny>,

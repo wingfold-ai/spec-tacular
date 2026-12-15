@@ -26,7 +26,7 @@
 <text x="8.4" y="13.6" textLength="100.8" class="c0 b">spec-tacular</text>
 <text x="126" y="13.6" textLength="277.2" class="c1">~/my-app › add-user-login › specs</text>
 <text x="25.2" y="31.6" textLength="193.2" class="c0">add-user-login › review</text>
-<text x="25.2" y="67.6" textLength="226.8" class="c1">questions   question 1 of 5</text>
+<text x="25.2" y="67.6" textLength="294" class="c1">questions   question · 1 still open</text>
 <text x="25.2" y="103.6" textLength="856.8" class="c0">Question: When a user fails to sign in several times in a row, how many failures lock the account, and</text>
 <text x="25.2" y="121.6" textLength="109.2" class="c0">for how long?</text>
 <text x="25.2" y="157.6" textLength="638.4" class="c3">The agent answered this itself while drafting the specs. Answer it yourself:</text>
