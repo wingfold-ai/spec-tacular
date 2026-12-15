@@ -13,6 +13,7 @@ import {
   acceptRefinement,
   buildRefineParts,
   parseRefinement,
+  questionsLeftOpen,
   readRequirementBlock,
   remapAfterRevision,
   REFINE_SCHEMA,
@@ -318,5 +319,55 @@ describe('the diff a proposal is shown as', () => {
     ]);
     expect(lineDiff([], ['x'])).toEqual([{ op: '+', text: 'x' }]);
     expect(lineDiff(['x'], [])).toEqual([{ op: '-', text: 'x' }]);
+  });
+});
+
+describe('a requirement held back by a question left for later', () => {
+  // An evaluation run asked for an unrelated edit to such a requirement; the
+  // agent deleted the open question, and the requirement was held no longer.
+  const ASKED = SPEC.replace(
+    'The system SHALL end an idle session after {{example: 30 minutes}}.',
+    'The system SHALL end an idle session after {{example: 30 minutes}}.\n\n**Asked:** How long is idle? — 30 minutes.',
+  );
+
+  test('the agent is told to keep the question open', () => {
+    const file = specFile(ASKED);
+    const context = { ...contextOf(file), openQuestions: ['How long is idle?'] };
+    const prompt = renderPrompt(buildRefineParts(context, [], 'rename the scenario'));
+    expect(prompt).toContain('The developer left these questions open for later');
+    expect(prompt).toContain('  - How long is idle?');
+  });
+
+  test('a revision that drops it says so', () => {
+    const file = specFile(ASKED);
+    const context = { ...contextOf(file), openQuestions: ['How long is idle?'] };
+    const dropped = parseRefinement({ requirement: REVISED, summary: 's' }, context);
+    expect(dropped.warnings).toContain('Drops "How long is idle?", which you left for later — accepted, the requirement stays deferred');
+    const kept = parseRefinement({ requirement: `${REVISED.replace('configurable timeout.', 'configurable timeout.\n\n**Asked:** How long is idle? — 30 minutes.')}`, summary: 's' }, context);
+    expect(kept.warnings.some((w) => w.startsWith('Drops'))).toBe(false);
+  });
+
+  test('accepted, it stays deferred', () => {
+    const file = specFile(ASKED);
+    let session = openSession('c', parse(file), emptyReview('c'));
+    const [timeout] = session.items.map((i) => i.item) as Requirement[];
+    session = decide(session, 'deferred', { deferReason: 'open question: How long is idle?' });
+    const result = acceptRefinement(moveTo(session, 0), timeout!, REVISED, () => parse(file));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const now = result.session.items.find((i) => i.item.id === timeout!.id)!;
+    expect(now.state).toBe('deferred');
+    expect(now.review.deferReason).toBe('open question: How long is idle?');
+  });
+
+  test('the open questions are read from the review', () => {
+    const file = specFile(ASKED);
+    const [timeout] = parse(file);
+    const review = {
+      ...emptyReview('c'),
+      requirements: { [timeout!.id]: { state: 'deferred' as const, hash: timeout!.hash, reviewedAt: '', deferReason: 'open question: How long is idle?' } },
+      answers: { q: { question: 'How long is idle?', requirement: 'Session timeout', agent: '30', later: true, at: '' } },
+    };
+    expect(questionsLeftOpen(review, timeout!)).toEqual(['How long is idle?']);
   });
 });
