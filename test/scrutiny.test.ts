@@ -66,6 +66,17 @@ describe('the reviewer agent', () => {
     expect(out['groups#nope']).toBeUndefined();
   });
 
+  test('keeps at most three questions for a high risk, two for a medium and one for a low', () => {
+    // An evaluation run got 73 questions for 26 requirements, about six useful.
+    const many = ['One?', 'Two?', 'Three?', 'Four?'];
+    const raw = (risk: string) => ({ requirements: [{ requirement: 'groups#settle-debts', questions: many, risk, why: '' }] });
+    const kept = (risk: string) => parseScrutiny(raw(risk), reqs())['groups#settle-debts']!.questions;
+    expect(kept('high')).toEqual(['One?', 'Two?', 'Three?']);
+    expect(kept('medium')).toEqual(['One?', 'Two?']);
+    expect(kept('low')).toEqual(['One?']);
+    expect(buildScrutinyPrompt(reqs(), null, null)).toContain('Ask only what could change the decision');
+  });
+
   test('its prompt holds the requirements, the proposal and what a failure costs, and asks it to doubt', () => {
     const prompt = buildScrutinyPrompt(reqs(), '## Why\nSplit costs.', { class: 'P0', why: 'Money is lost.' });
     expect(prompt).toContain('### [groups#settle-debts] Settle debts');

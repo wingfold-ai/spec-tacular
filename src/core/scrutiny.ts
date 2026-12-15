@@ -80,10 +80,13 @@ export function buildScrutinyPrompt(
     '- behaviour that does more than the proposal asked, or less;',
     '- a word two people would read differently.',
     '',
-    'Two to four questions each, the ones that matter most first. Each is a',
-    'question the developer can answer from what they know, phrased to stand',
-    'on its own, at most 25 words. Never write that a requirement looks fine,',
-    'is clear, or needs no questions: there is always something to doubt.',
+    'Ask only what could change the decision: a question whose answer could',
+    'make the developer reject or revise the requirement. Leave out what its',
+    'scenarios or `Asked:` lines already answer, and what any developer would',
+    'answer the same way. At most three for a high risk, two for a medium and',
+    'one for a low, the one that matters most first. Each is a question the',
+    'developer can answer from what they know, phrased to stand on its own, at',
+    'most 25 words. Never write that a requirement looks fine or is clear.',
     '',
     'Then rate the risk: what a mistake in this requirement would cost once',
     'built. high: money, data, security, privacy or something hard to undo;',
@@ -110,6 +113,13 @@ export function buildScrutinyPrompt(
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
+/**
+ * How many questions a card shows, by risk. An evaluation run got 73 for 26
+ * requirements, about six of them useful: read on every card, the rest cost
+ * the attention the six needed.
+ */
+export const MAX_QUESTIONS: Record<Risk, number> = { high: 3, medium: 2, low: 1 };
+
 /** The pre-analysis per requirement id, for the requirements asked about. */
 export function parseScrutiny(raw: unknown, asked: Requirement[]): Record<string, Scrutiny> {
   const list = Array.isArray((raw as { requirements?: unknown } | null)?.requirements)
@@ -123,7 +133,7 @@ export function parseScrutiny(raw: unknown, asked: Requirement[]): Record<string
     const risk = str(record['risk']) as Risk;
     if (!ids.has(id) || !RISKS.includes(risk)) continue;
     const questions = (Array.isArray(record['questions']) ? record['questions'] : []).map(str).filter((q) => q !== '');
-    out[id] = { questions: questions.slice(0, 4), risk, why: str(record['why']) };
+    out[id] = { questions: questions.slice(0, MAX_QUESTIONS[risk]), risk, why: str(record['why']) };
   }
   return out;
 }
