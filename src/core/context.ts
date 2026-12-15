@@ -197,10 +197,28 @@ export function renderContext(bundle: ContextBundle): string {
     out.push('');
   }
 
-  if (bundle.deferred.length > 0) {
+  // Held back by a question nobody has answered: not decided at all. An
+  // evaluation run's design built the agent's assumed answer anyway.
+  const undecided = bundle.deferred.filter((i) => i.review.deferReason?.startsWith('open question: '));
+  const later = bundle.deferred.filter((i) => !undecided.includes(i));
+  if (undecided.length > 0) {
+    out.push('# Requirements waiting on an open question', '');
+    out.push(
+      'The developer has not answered the question each one depends on. Do not',
+      'design, plan or build an answer to it: leave the behaviour out and name',
+      'the open question where it matters.',
+      '',
+    );
+    for (const item of undecided) {
+      out.push(`- ${item.item.capability}: ${item.item.name} (${item.review.deferReason})`);
+    }
+    out.push('');
+  }
+
+  if (later.length > 0) {
     out.push('# Requirements deferred for later verification', '');
     out.push('Accepted in principle, but not verifiable yet. Do not treat them as done.', '');
-    for (const item of bundle.deferred) {
+    for (const item of later) {
       const why = item.review.deferReason ? ` (${item.review.deferReason})` : '';
       out.push(`- ${item.item.capability}: ${item.item.name}${why}`);
     }

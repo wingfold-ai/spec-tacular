@@ -12,7 +12,7 @@ import { useKeyboard } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import type { ScrollBoxRenderable } from '@opentui/core';
 import type { ReviewSession } from '../core/session.ts';
-import { currentItem, position } from '../core/session.ts';
+import { currentItem, position, questionLeftOpen } from '../core/session.ts';
 import { renderCounts, renderProgressBar, wrap } from '../render/requirement.ts';
 import type { Finding } from '../core/concreteness.ts';
 import { exampleValues, renderExamples } from '../core/examples.ts';
@@ -234,6 +234,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const accept = () => {
     const current = item();
     if (!current) return;
+    const open = questionLeftOpen(props.session, current.item);
+    if (open) return setFlash(`Its question is left for later: “${open.question}” — answer that question first, earlier in the queue`);
     if (!needsAcceptReason(current.item, props.acceptReason ?? 'decisions')) return props.onAccept('');
     setPrompt('accept');
   };
