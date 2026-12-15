@@ -4,8 +4,9 @@
  * in it would cost.
  *
  * It is a second agent, not the one that drafted the requirement and not the
- * cross-check: it sees the requirement, the proposal and what a failure in
- * the change's code costs, nothing of the drafting conversation. Its job is
+ * cross-check: it sees the requirement, the proposal, what a failure in the
+ * change's code costs and what is already decided (the ground rules, the
+ * developer's answers), nothing of the drafting conversation. Its job is
  * to doubt. It never says a requirement looks fine; it says where to look:
  * an assumption nothing proves, an edge case no scenario covers, behaviour
  * that does more than the proposal asked.
@@ -64,10 +65,24 @@ function renderRequirement(r: Requirement): string {
   ].join('\n');
 }
 
+/**
+ * What is already decided, so the reviewer does not ask it back. An
+ * evaluation run got about ten questions of 32 that asked the developer to
+ * confirm what they had just said ("is 99999999.99 the maximum you actually
+ * want?"), and five more that re-asked ground rules.
+ */
+export interface Decided {
+  /** The developer's answers and revision requests in this review, one line each. */
+  review: string[];
+  /** The ground rules, by file. */
+  groundRules: { name: string; content: string }[];
+}
+
 export function buildScrutinyPrompt(
   requirements: Requirement[],
   proposal: string | null,
   consequence: ConsequenceNote | null,
+  decided: Decided = { review: [], groundRules: [] },
 ): string {
   return [
     'You review requirements another agent drafted, before a developer accepts',
@@ -96,6 +111,17 @@ export function buildScrutinyPrompt(
     '',
     '`requirement` is the id in square brackets, exactly.',
     '',
+    ...(decided.review.length > 0 || decided.groundRules.length > 0
+      ? [
+          '# Already decided',
+          '',
+          'The developer decided these. Never ask one back, ask them to confirm',
+          'it, or question whether they meant it: doubt what is still open.',
+          '',
+          ...(decided.review.length > 0 ? ['## In this review', '', ...decided.review, ''] : []),
+          ...decided.groundRules.flatMap((g) => [`## Ground rules: ${g.name}`, '', g.content.trim(), '']),
+        ]
+      : []),
     ...(consequence
       ? [
           `# What a failure costs in this change's code (consequence class ${consequence.class})`,

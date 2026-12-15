@@ -66,6 +66,21 @@ describe('the reviewer agent', () => {
     expect(out['groups#nope']).toBeUndefined();
   });
 
+  test('is told what is already decided, so it does not ask it back', () => {
+    // An evaluation run: about ten of 32 questions asked the developer to
+    // confirm what they had just said, five more re-asked ground rules.
+    const prompt = buildScrutinyPrompt(reqs(), null, null, {
+      review: ['- Asked "Largest amount?" (for "Record"), the developer answered: 99999999.99'],
+      groundRules: [{ name: 'foundation/conventions.md', content: '## Money\n\nDecimal strings.' }],
+    });
+    expect(prompt).toContain('# Already decided');
+    expect(prompt).toContain('Never ask one back, ask them to confirm');
+    expect(prompt).toContain('the developer answered: 99999999.99');
+    expect(prompt).toContain('## Ground rules: foundation/conventions.md');
+    expect(prompt.indexOf('# Already decided')).toBeLessThan(prompt.indexOf('# The requirements'));
+    expect(buildScrutinyPrompt(reqs(), null, null)).not.toContain('Already decided');
+  });
+
   test('keeps at most three questions for a high risk, two for a medium and one for a low', () => {
     // An evaluation run got 73 questions for 26 requirements, about six useful.
     const many = ['One?', 'Two?', 'Three?', 'Four?'];
