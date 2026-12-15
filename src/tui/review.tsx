@@ -12,7 +12,7 @@ import { useKeyboard } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import type { ScrollBoxRenderable } from '@opentui/core';
 import type { ReviewSession } from '../core/session.ts';
-import { currentItem, position, questionLeftOpen } from '../core/session.ts';
+import { currentItem, position, questionLeftOpen, questionUnanswered } from '../core/session.ts';
 import { renderCounts, renderProgressBar, wrap } from '../render/requirement.ts';
 import type { Finding } from '../core/concreteness.ts';
 import { exampleValues, renderExamples } from '../core/examples.ts';
@@ -172,6 +172,12 @@ export function ReviewScreen(props: ReviewScreenProps) {
 
   const item = createMemo(() => currentItem(props.session));
   const pos = createMemo(() => position(props.session));
+  // Questions are not numbered: an answered one leaves the queue when its
+  // line is revised away, and the cross-check adds some mid-review, so "3 of
+  // 14" became "2 of 13" in an evaluation run. What is left is what counts.
+  const openQuestions = createMemo(
+    () => props.session.items.filter((i) => isQuestion(i.item) && (i.state === 'pending' || i.state === 'rejected')).length,
+  );
   const findings = createMemo(() => props.findings ?? []);
   // Examples are shown by value rather than inline braces: the braces are
   // noise on screen, but which values are illustrative is the point.
@@ -236,6 +242,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
     if (!current) return;
     const open = questionLeftOpen(props.session, current.item);
     if (open) return setFlash(`Its question is left for later: “${open.question}” — answer that question first, earlier in the queue`);
+    const unanswered = questionUnanswered(props.session, current.item);
+    if (unanswered) return setFlash(`Answer its question first: “${unanswered.question}” — it is earlier in the queue`);
     if (!needsAcceptReason(current.item, props.acceptReason ?? 'decisions')) return props.onAccept('');
     setPrompt('accept');
   };
@@ -484,7 +492,14 @@ export function ReviewScreen(props: ReviewScreenProps) {
               describeGlossary={props.refine?.describeGlossary}
               onAccept={(block, refinement, instructions) => {
                 const result = props.refine!.accept(revising()!.item, block, refinement, instructions);
-                if (result.ok) setFlash('Revised and written — it is pending again: a accepts the new text');
+                if (result.ok) {
+                  const now = currentItem(props.session);
+                  setFlash(
+                    now && isQuestion(now.item)
+                      ? 'Revised and written — it comes up again after the open questions'
+                      : 'Revised and written — it is pending again: a accepts the new text',
+                  );
+                }
                 return result;
               }}
               onClose={(message) => {
@@ -498,7 +513,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
         <box style={{ flexDirection: 'column', flexGrow: 1, padding: 1 }}>
           {/* Where am I */}
           <text style={{ fg: THEME.dim }}>
-            {`${item()!.item.capability}   ${noun()} ${pos().index} of ${pos().total}${operation()}`}
+            {`${item()!.item.capability}   ${noun() === 'question' ? `question · ${openQuestions()} still open` : `${noun()} ${pos().index} of ${pos().total}`}${operation()}`}
           </text>
           <text>{' '}</text>
 

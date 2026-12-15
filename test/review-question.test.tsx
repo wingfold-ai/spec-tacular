@@ -116,7 +116,7 @@ describe("the agent's questions, asked blind", () => {
     const ui = await mount();
     const kinds = ui.session().items.map((i) => i.item.capability);
     expect(kinds).toEqual(['questions', 'questions', 'expenses', 'expenses']);
-    expect(ui.frame()).toContain('question 1 of 2');
+    expect(ui.frame()).toContain('question · 2 still open');
   });
 
   test('show the question alone: no agent answer, no requirement', async () => {

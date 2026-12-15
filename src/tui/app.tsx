@@ -36,7 +36,7 @@ import {
   type ReviewSession,
 } from '../core/session.ts';
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
-import { currentItem, moveTo } from '../core/session.ts';
+import { backToQuestions, currentItem, moveTo } from '../core/session.ts';
 import { loadProjectConfig } from '../core/project-config.ts';
 import { isQuestion, type Question } from '../core/questions.ts';
 import { recordGroundRule } from '../core/foundation.ts';
@@ -1681,7 +1681,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
             return { ok: false, reason: `written, but not the glossary: ${(err as Error).message}` };
           }
         }
-        commit(result.session);
+        commit(backToQuestions(result.session));
         // The revised text is checked again: the old findings were about the old one.
         startCrossCheck(current.change);
         return { ok: true };

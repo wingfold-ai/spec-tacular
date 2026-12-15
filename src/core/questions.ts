@@ -19,7 +19,8 @@
  */
 
 import { formalOf } from './formal/formal.ts';
-import { hashBlock, isRequirement, type ReviewItem } from './requirements.ts';
+import { hashBlock, isRequirement, slugify, type ReviewItem } from './requirements.ts';
+import type { ChangeReview } from './review.ts';
 
 export const QUESTION_CAPABILITY = 'questions';
 
@@ -66,11 +67,12 @@ export function questionsOf(item: ReviewItem): Question[] {
   const asked = [...(formalOf(item)?.asked ?? []), ...proseAsked(item.text)];
   if (asked.length === 0) return [];
   const lines = item.text.split('\n');
-  return asked.map((line, i) => {
+  const ids = questionIds(`${QUESTION_CAPABILITY}#${item.id.replace('#', '--')}--`);
+  return asked.map((line) => {
     const { question, answer } = split(line);
     const at = lines.findIndex((l) => l.includes(line.slice(0, 40)));
     return {
-      id: `${QUESTION_CAPABILITY}#${item.id.replace('#', '--')}--${i + 1}`,
+      id: ids(question),
       capability: QUESTION_CAPABILITY,
       name: question,
       // Blind: the card shows the question alone. The agent's answer and the
@@ -87,6 +89,50 @@ export function questionsOf(item: ReviewItem): Question[] {
       answer,
     };
   });
+}
+
+/**
+ * Ids for the questions of one requirement, from their words.
+ *
+ * Not from their position: when a revision removes an answered question's
+ * line, the next question would take its number, and with it the answer and
+ * the "changed since you accepted it" of a question it is not. An
+ * evaluation run saw both.
+ */
+export function questionIds(prefix: string): (question: string) => string {
+  const seen = new Map<string, number>();
+  return (question) => {
+    const base = slugify(question);
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return `${prefix}${n === 1 ? base : `${base}~${n}`}`;
+  };
+}
+
+/**
+ * Carries what was decided on a question from its positional id, as earlier
+ * versions numbered them, to its id from its words.
+ */
+export function migrateQuestionIds(review: ChangeReview, questions: Question[]): ChangeReview {
+  const answers = { ...review.answers };
+  const requirements = { ...review.requirements };
+  let moved = false;
+  for (const q of questions) {
+    if (requirements[q.id] || answers[q.id]) continue;
+    const prefix = q.id.slice(0, q.id.lastIndexOf('--') + 2);
+    const old = Object.keys(answers).find(
+      (k) => k.startsWith(prefix) && /^\d+$/.test(k.slice(prefix.length)) && answers[k]!.question === q.question,
+    );
+    if (!old) continue;
+    answers[q.id] = answers[old]!;
+    delete answers[old];
+    if (requirements[old]) {
+      requirements[q.id] = requirements[old]!;
+      delete requirements[old];
+    }
+    moved = true;
+  }
+  return moved ? { ...review, answers, requirements } : review;
 }
 
 /**
