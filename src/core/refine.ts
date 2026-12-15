@@ -25,6 +25,7 @@ import {
   SECTION_HEADER,
 } from './markdown.ts';
 import { hashBlock, parseSpecFile, slugify, type Requirement, type ReviewItem } from './requirements.ts';
+import { questionsOf } from './questions.ts';
 import { isRisk, parseRisks, RISK_HEADER, type Risk } from './risks.ts';
 import { setState, type ChangeReview } from './review.ts';
 import { currentItem, moveTo, refresh, type ReviewSession } from './session.ts';
@@ -60,7 +61,25 @@ export interface RefineContext {
    * form may name — and what a revision may add to or change in it.
    */
   glossary?: string;
+  /**
+   * Questions of this requirement the developer left for later. A revision
+   * keeps them open: an evaluation run asked for an unrelated edit, and the
+   * agent deleted the open question and the requirement was no longer held.
+   */
+  openQuestions?: string[];
 }
+
+/** The questions of a requirement left for later, from the review state. */
+export function questionsLeftOpen(review: ChangeReview, requirement: Revisable): string[] {
+  const out = Object.values(review.answers ?? {})
+    .filter((a) => a.later && a.requirement === requirement.name)
+    .map((a) => a.question);
+  const reason = review.requirements[requirement.id]?.deferReason;
+  if (reason?.startsWith(OPEN_QUESTION)) out.push(reason.slice(OPEN_QUESTION.length));
+  return [...new Set(out)];
+}
+
+const OPEN_QUESTION = 'open question: ';
 
 /** One round: what was asked, and the requirement the agent answered with. */
 export interface RefineTurn {
@@ -105,13 +124,19 @@ export const REFINE_SCHEMA = {
 } as const;
 
 /** Reads what the agent needs to know besides the requirement. */
-export function refineContext(changeRoot: string, requirement: Revisable, projectRoot?: string): RefineContext {
+export function refineContext(changeRoot: string, requirement: Revisable, projectRoot?: string, openQuestions: string[] = []): RefineContext {
   const spec = readFileSync(requirement.file, 'utf8');
   const proposalPath = join(changeRoot, 'proposal.md');
   const proposal = existsSync(proposalPath) ? readFileSync(proposalPath, 'utf8') : undefined;
   const g = projectRoot ? glossaryPath(projectRoot) : null;
   const glossary = g && existsSync(g) ? readFileSync(g, 'utf8') : undefined;
-  return { requirement, spec, ...(proposal ? { proposal } : {}), ...(glossary !== undefined ? { glossary } : {}) };
+  return {
+    requirement,
+    spec,
+    ...(proposal ? { proposal } : {}),
+    ...(glossary !== undefined ? { glossary } : {}),
+    ...(openQuestions.length > 0 ? { openQuestions } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +239,14 @@ export function buildRefineParts(
     '  answer replaces the one there, and the prose, the formula and the',
     '  scenarios change to agree with it — with a scenario for the case the',
     '  question is about.',
+    ...(context.openQuestions?.length
+      ? [
+          '- The developer left these questions open for later. Keep each one\'s',
+          '  asked line as it is, and decide nothing it asks, unless their request',
+          '  above answers it:',
+          ...context.openQuestions.map((q) => `  - ${q}`),
+        ]
+      : []),
   ].join('\n');
 
   return { preamble: PREAMBLE, context: sections, task, rules };
@@ -242,6 +275,10 @@ const RISK_RULES = [
   '  fields; keep it consistent with what you changed.',
   '- No code fence around it and no commentary inside it.',
 ].join('\n');
+
+function sameWords(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
 
 /** Strips a code fence the agent put around the whole answer anyway. */
 function unfence(text: string): string {
@@ -300,6 +337,12 @@ export function parseRefinement(raw: unknown, context: RefineContext): Refinemen
     );
   }
   if (revised.scenarios.length === 0) warnings.push('It has no scenario left');
+  const asked = questionsOf(revised).map((q) => sameWords(q.question));
+  for (const open of context.openQuestions ?? []) {
+    if (!asked.includes(sameWords(open))) {
+      warnings.push(`Drops "${open}", which you left for later — accepted, the requirement stays deferred`);
+    }
+  }
   const glossaryChanged = parseGlossaryChanges(record['glossary']).length > 0;
   if (revised.hash === original.hash && !glossaryChanged) warnings.push('Nothing changed');
 
@@ -540,13 +583,20 @@ export function acceptRefinement(
   const remapped = remapAfterRevision(session.review, before, after, requirement);
   const { revisedId } = remapped;
   const asked = instructions.map((i) => i.trim()).filter(Boolean);
+  // Held back by a question left for later, it stays held: rewriting its text
+  // answers nothing. Answering the question is what opens it again.
+  const held = session.review.requirements[requirement.id];
+  const revisedItem = after.find((i) => i.id === revisedId);
+  const kept = held?.state === 'deferred' && held.deferReason?.startsWith(OPEN_QUESTION) && revisedItem
+    ? setState(remapped.review, revisedItem, 'deferred', { deferReason: held.deferReason })
+    : remapped.review;
   const review = asked.length === 0
-    ? remapped.review
+    ? kept
     : {
-        ...remapped.review,
+        ...kept,
         revisions: {
-          ...remapped.review.revisions,
-          [revisedId]: [...(remapped.review.revisions?.[revisedId] ?? []), ...asked],
+          ...kept.revisions,
+          [revisedId]: [...(kept.revisions?.[revisedId] ?? []), ...asked],
         },
       };
   const rebuilt = refresh({ ...session, review }, after);
