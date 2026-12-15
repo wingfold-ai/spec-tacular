@@ -31,7 +31,8 @@ export interface RevisePanelProps {
   unavailable: string | null;
   propose: (turns: RefineTurn[], instruction: string) => Promise<Refinement>;
   /** Writes the revision into the spec file — and, when it has any, its glossary changes. */
-  onAccept: (block: string, refinement?: Refinement) => { ok: true } | { ok: false; reason: string };
+  /** `instructions`: what the developer asked for, round by round. */
+  onAccept: (block: string, refinement?: Refinement, instructions?: string[]) => { ok: true } | { ok: false; reason: string };
   /** How a glossary change reads, for the lines above the diff. */
   describeGlossary?: (refinement: Refinement) => string[];
   /** Closes the panel; the message says what happened to the requirement. */
@@ -164,7 +165,7 @@ export function RevisePanel(props: RevisePanelProps) {
   const accept = () => {
     const next = latest();
     if (!next) return;
-    const result = props.onAccept(next.block, next);
+    const result = props.onAccept(next.block, next, turns().map((t) => t.instruction));
     if (!result.ok) {
       setError(result.reason);
       setPhase('error');

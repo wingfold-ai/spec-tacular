@@ -8,8 +8,8 @@
  * here and tested without a terminal. The TUI only draws the current item.
  */
 
-import type { ReviewItem } from './requirements.ts';
-import { isQuestion } from './questions.ts';
+import { isRequirement, type ReviewItem } from './requirements.ts';
+import { isQuestion, type Question } from './questions.ts';
 import {
   reconcile,
   setState,
@@ -28,6 +28,12 @@ export interface ReviewSession {
   cursor: number;
   review: ChangeReview;
   summary: ReviewSummary;
+  /**
+   * Questions passed over with `s` in this sitting. Open questions are put
+   * first after every decision, except these: passing one is a choice to
+   * read on.
+   */
+  passed?: string[];
 }
 
 /** A state that means "this requirement still needs you". */
@@ -49,6 +55,11 @@ function build(
     review,
     summary: summarize(reviewed),
   };
+}
+
+/** What a rebuilt session keeps from the one it replaces. */
+function carry(from: ReviewSession, to: ReviewSession): ReviewSession {
+  return from.passed ? { ...to, passed: from.passed } : to;
 }
 
 /**
@@ -115,10 +126,32 @@ export function nextOpenIndex(session: ReviewSession, from: number): number {
   return from;
 }
 
+/**
+ * Where a decision moves on to: an open question before anything else.
+ *
+ * Questions are answered before any requirement is read, so no wording
+ * suggests the answer. An evaluation run answered seven, revised a
+ * requirement with one of the answers, and from that requirement on was led
+ * through the requirements: ten questions came only after their requirements
+ * were accepted. A cross-check that finishes mid-review adds questions too.
+ */
+function nextAfterDecision(session: ReviewSession, from: number): number {
+  const n = session.items.length;
+  const passed = new Set(session.passed ?? []);
+  for (let step = 1; step <= n; step++) {
+    const i = (from + step) % n;
+    const it = session.items[i]!;
+    if (isQuestion(it.item) && isOpen(it) && !passed.has(it.item.id)) return i;
+  }
+  return nextOpenIndex(session, from);
+}
+
 /** `s` — leave the decision for later and move on. */
 export function skip(session: ReviewSession): ReviewSession {
   if (session.items.length === 0) return session;
-  return withCursor(session, nextOpenIndex(session, session.cursor));
+  const current = currentItem(session);
+  const passed = current && isQuestion(current.item) ? [...new Set([...(session.passed ?? []), current.item.id])] : session.passed;
+  return withCursor({ ...session, ...(passed ? { passed } : {}) }, nextOpenIndex(session, session.cursor));
 }
 
 /**
@@ -134,29 +167,39 @@ export function decide(
 ): ReviewSession {
   const item = currentItem(session);
   if (!item) return session;
+  if (state === 'accepted' && questionLeftOpen(session, item.item)) return session;
 
   const review = setState(session.review, item.item, state, extra);
   const items = session.items.map((i) => i.item);
   // Rebuilt at the old cursor first so `nextOpenIndex` sees the decision that
   // was just made; otherwise accepting the last open item would loop back to it.
-  const updated = build(session.change, items, review, session.cursor);
-  return withCursor(updated, nextOpenIndex(updated, updated.cursor));
+  const updated = carry(session, build(session.change, items, review, session.cursor));
+  return withCursor(updated, nextAfterDecision(updated, updated.cursor));
 }
 
 /** Re-reads the queue from freshly parsed Markdown, keeping your place. */
 export function refresh(session: ReviewSession, items: ReviewItem[]): ReviewSession {
   const id = currentItem(session)?.item.id;
-  const rebuilt = build(session.change, items, session.review, session.cursor);
+  const rebuilt = carry(session, build(session.change, items, session.review, session.cursor));
   const at = id ? rebuilt.items.findIndex((i) => i.item.id === id) : -1;
   return at === -1 ? rebuilt : withCursor(rebuilt, at);
 }
 
 /** Position in the queue, 1-based, for display. */
 export function position(session: ReviewSession): { index: number; total: number } {
-  return {
-    index: session.items.length === 0 ? 0 : session.cursor + 1,
-    total: session.items.length,
-  };
+  const current = currentItem(session);
+  if (!current) return { index: 0, total: 0 };
+  // Counted among its own kind: "requirement 41 of 44" over a queue that
+  // holds questions too jumped to "45 of 47" when a cross-check added three.
+  const kind = kindOf(current.item);
+  const same = session.items.filter((i) => kindOf(i.item) === kind);
+  return { index: same.indexOf(current) + 1, total: same.length };
+}
+
+function kindOf(item: ReviewItem): string {
+  if (isQuestion(item)) return 'question';
+  if (isRequirement(item)) return 'requirement';
+  return item.capability.split('/')[0]!;
 }
 
 /**
@@ -185,8 +228,25 @@ export function answerQuestion(
     ...(comparison.groundRule ? { groundRule: true } : {}),
     at: new Date().toISOString(),
   };
-  const answered = { ...session, review: { ...session.review, answers: { ...session.review.answers, [q.id]: record } } };
-  return decide(answered, 'accepted', { note: given });
+  let review: ChangeReview = { ...session.review, answers: { ...session.review.answers, [q.id]: record } };
+  // Answered at last: the requirement it held back is open again, to be
+  // read with the answer.
+  const parent = session.items.find((i) => i.item.id === q.parent);
+  if (parent?.state === 'deferred' && parent.review.deferReason === `${OPEN_QUESTION}${q.question}`) {
+    review = setState(review, parent.item, 'pending');
+  }
+  return decide({ ...session, review }, 'accepted', { note: given });
+}
+
+const OPEN_QUESTION = 'open question: ';
+
+/**
+ * A question of `item` left for later. While there is one, the requirement
+ * is not accepted: accepting it would build on an answer nobody gave.
+ */
+export function questionLeftOpen(session: ReviewSession, item: ReviewItem): Question | null {
+  const left = session.items.find((i) => isQuestion(i.item) && i.item.parent === item.id && i.state === 'deferred');
+  return left ? (left.item as Question) : null;
 }
 
 /**
@@ -200,8 +260,12 @@ export function decideLater(session: ReviewSession): ReviewSession {
   const q = current.item;
   let review = setState(session.review, q, 'deferred', { deferReason: 'left for later' });
   const parent = session.items.find((i) => i.item.id === q.parent);
-  if (parent && parent.state !== 'accepted') {
-    review = setState(review, parent.item, 'deferred', { deferReason: `open question: ${q.question}` });
+  // Accepted or not: an evaluation run accepted the requirement before its
+  // question came up, left the question for later, and the requirement went
+  // through design and archive into the baseline as if it were decided.
+  // Deferred, it diverts to the pending-validation register at archive.
+  if (parent) {
+    review = setState(review, parent.item, 'deferred', { deferReason: `${OPEN_QUESTION}${q.question}` });
   }
   review = {
     ...review,
@@ -210,6 +274,6 @@ export function decideLater(session: ReviewSession): ReviewSession {
       [q.id]: { question: q.question, requirement: q.parentName, agent: q.answer, later: true, at: new Date().toISOString() },
     },
   };
-  const updated = build(session.change, session.items.map((i) => i.item), review, session.cursor);
-  return withCursor(updated, nextOpenIndex(updated, updated.cursor));
+  const updated = carry(session, build(session.change, session.items.map((i) => i.item), review, session.cursor));
+  return withCursor(updated, nextAfterDecision(updated, updated.cursor));
 }

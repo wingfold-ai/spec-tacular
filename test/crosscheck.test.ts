@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   buildCrossCheckPrompt,
   crossCheckQuestions,
+  decidedInReview,
   findingsFor,
   gatherSources,
   loadCrossCheck,
@@ -110,6 +111,41 @@ describe('untraced rules as blind questions', () => {
     expect(findingsFor(edited[1]!, check)).toBeNull();
     expect(findingsFor(edited[0]!, check)).toHaveLength(1);
     expect(uncheckedRequirements(edited, check).map((r) => r.id)).toEqual(['money#login']);
+  });
+});
+
+describe('questions already asked or decided', () => {
+  test('a cross-check question asked before in other words is dropped', () => {
+    // An evaluation run was asked two questions twice.
+    const items = reqs();
+    const check = { change: 'c', checkedAt: '', items: parseCrossCheck(REPLY, items, emptyReview('c')) };
+    const known = [{ id: 'questions#money--login--1', question: 'How many failed sign-ins lock an account' }];
+    expect(crossCheckQuestions(items, check, known)).toHaveLength(0);
+    // Its own earlier answer is the same question, and keeps it.
+    const own = crossCheckQuestions(items, check)[0]!;
+    expect(crossCheckQuestions(items, check, [{ id: own.id, question: own.question }])).toHaveLength(1);
+  });
+
+  test("the developer's answers and revision requests go into the prompt as decided", () => {
+    const items = reqs();
+    const review = {
+      ...emptyReview('c'),
+      answers: {
+        'questions#money--login--1': { question: 'How many failed sign-ins lock an account?', requirement: 'Login', agent: 'Five', given: 'Three', at: '' },
+        'questions#money--login--2': { question: 'Left open?', requirement: 'Login', agent: 'x', later: true, at: '' },
+      },
+      revisions: { 'money#export': ['amounts as decimal strings like "12.50"'] },
+    };
+    const decided = decidedInReview(review, items);
+    expect(decided).toEqual([
+      '- Asked "How many failed sign-ins lock an account?" (for "Login"), the developer answered: Three',
+      '- Revising "Export", the developer asked: amounts as decimal strings like "12.50"',
+    ]);
+    const prompt = buildCrossCheckPrompt(items, [], decided);
+    expect(prompt).toContain('# Decided by the developer in this review');
+    expect(prompt).toContain('never ask the developer to confirm it');
+    expect(prompt.indexOf('Decided by the developer')).toBeLessThan(prompt.indexOf('# The requirements to check'));
+    expect(buildCrossCheckPrompt(items, [])).not.toContain('Decided by the developer');
   });
 });
 

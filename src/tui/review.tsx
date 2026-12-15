@@ -12,7 +12,7 @@ import { useKeyboard } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import type { ScrollBoxRenderable } from '@opentui/core';
 import type { ReviewSession } from '../core/session.ts';
-import { currentItem, position } from '../core/session.ts';
+import { currentItem, position, questionLeftOpen } from '../core/session.ts';
 import { renderCounts, renderProgressBar, wrap } from '../render/requirement.ts';
 import type { Finding } from '../core/concreteness.ts';
 import { exampleValues, renderExamples } from '../core/examples.ts';
@@ -46,7 +46,7 @@ export interface RefinePort {
   current: (item: Revisable) => { ok: true; block: string } | { ok: false; reason: string };
   propose: (item: Revisable, turns: RefineTurn[], instruction: string) => Promise<Refinement>;
   /** Writes an accepted revision; the session then shows it pending again. */
-  accept: (item: Revisable, block: string, refinement?: Refinement) => { ok: true } | { ok: false; reason: string };
+  accept: (item: Revisable, block: string, refinement?: Refinement, instructions?: string[]) => { ok: true } | { ok: false; reason: string };
   /** How the revision's glossary changes read. */
   describeGlossary?: (refinement: Refinement) => string[];
 }
@@ -234,6 +234,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const accept = () => {
     const current = item();
     if (!current) return;
+    const open = questionLeftOpen(props.session, current.item);
+    if (open) return setFlash(`Its question is left for later: “${open.question}” — answer that question first, earlier in the queue`);
     if (!needsAcceptReason(current.item, props.acceptReason ?? 'decisions')) return props.onAccept('');
     setPrompt('accept');
   };
@@ -480,8 +482,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
               unavailable={props.refine?.unavailable ?? null}
               propose={(turns, instruction) => props.refine!.propose(revising()!.item, turns, instruction)}
               describeGlossary={props.refine?.describeGlossary}
-              onAccept={(block, refinement) => {
-                const result = props.refine!.accept(revising()!.item, block, refinement);
+              onAccept={(block, refinement, instructions) => {
+                const result = props.refine!.accept(revising()!.item, block, refinement, instructions);
                 if (result.ok) setFlash('Revised and written — it is pending again: a accepts the new text');
                 return result;
               }}

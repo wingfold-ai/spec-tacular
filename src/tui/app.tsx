@@ -1656,10 +1656,10 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
       unavailable: refine.unavailable,
       current: (item) => readRequirementBlock(item),
       propose: (item, turns, instruction) => refine.propose(session()!.change, item, turns, instruction),
-      accept: (item, block, refinement) => {
+      accept: (item, block, refinement, instructions) => {
         const current = session();
         if (!current) return { ok: false, reason: 'the review was closed' };
-        const result = acceptRefinement(current, item, block, () => props.input.reparse(current.change));
+        const result = acceptRefinement(current, item, block, () => props.input.reparse(current.change), instructions);
         if (!result.ok) return result;
         // Its glossary entries go with it: a formula naming a variable the
         // glossary lacks would block the design.

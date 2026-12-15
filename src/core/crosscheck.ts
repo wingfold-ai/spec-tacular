@@ -204,7 +204,7 @@ function renderRequirement(r: Requirement): string {
   ].join('\n');
 }
 
-export function buildCrossCheckPrompt(requirements: Requirement[], sources: Source[]): string {
+export function buildCrossCheckPrompt(requirements: Requirement[], sources: Source[], decided: string[] = []): string {
   return [
     'Cross-check each requirement of a change against what the project already',
     'decided. You are not judging whether a requirement is good. You put it next',
@@ -232,6 +232,17 @@ export function buildCrossCheckPrompt(requirements: Requirement[], sources: Sour
     '# Sources',
     '',
     ...sources.flatMap((s) => [`## ${s.name}`, '', s.content.trim(), '']),
+    ...(decided.length === 0
+      ? []
+      : [
+          '# Decided by the developer in this review',
+          '',
+          'A rule these settle is traced: never report it as untraced, never ask',
+          'it again in other words, and never ask the developer to confirm it.',
+          '',
+          ...decided,
+          '',
+        ]),
     '# The requirements to check',
     '',
     ...requirements.flatMap((r) => [renderRequirement(r), '']),
@@ -291,8 +302,24 @@ export function mergeCrossCheck(change: string, previous: CrossCheck | null, ent
  * questions of the blind round: answered like the ones the agent recorded,
  * compared with what the requirement assumes, and revised where they differ.
  */
-export function crossCheckQuestions(requirements: ReviewItem[], check: CrossCheck | null): Question[] {
+export function crossCheckQuestions(
+  requirements: ReviewItem[],
+  check: CrossCheck | null,
+  /**
+   * Questions already in the queue or answered: one asked again in other
+   * words is dropped. An evaluation run was asked two questions twice.
+   */
+  known: { id: string; question: string }[] = [],
+): Question[] {
   if (!check) return [];
+  const seen = new Map(known.map((k) => [sameQuestion(k.question), k.id]));
+  const fresh = (q: Question): boolean => {
+    const key = sameQuestion(q.question);
+    const at = seen.get(key);
+    if (at !== undefined && at !== q.id) return false;
+    seen.set(key, q.id);
+    return true;
+  };
   return requirements.filter(isRequirement).flatMap((r) => {
     const entry = check.items[r.id];
     if (!entry || entry.hash !== r.hash || !entry.asks) return [];
@@ -310,8 +337,30 @@ export function crossCheckQuestions(requirements: ReviewItem[], check: CrossChec
         parentName: r.name,
         question: f.question!,
         answer: f.answer ?? '',
-      }));
+      }))
+      .filter(fresh);
   });
+}
+
+/** A question's words without case, punctuation or spacing. */
+function sameQuestion(question: string): string {
+  return question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/**
+ * What the developer has decided in this review: their answers and what
+ * they asked for in each revision. A rule one of them settles is theirs,
+ * and asking it back only makes them confirm what they just said.
+ */
+export function decidedInReview(review: ChangeReview, items: ReviewItem[]): string[] {
+  const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
+  const answers = Object.values(review.answers ?? {})
+    .filter((a) => a.given)
+    .map((a) => `- Asked "${a.question}" (for "${a.requirement}"), the developer answered: ${a.given}`);
+  const revisions = Object.entries(review.revisions ?? {}).flatMap(([id, asked]) =>
+    asked.map((a) => `- Revising "${name(id)}", the developer asked: ${a}`),
+  );
+  return [...answers, ...revisions];
 }
 
 /**
@@ -348,7 +397,7 @@ export async function runCrossCheck(options: {
   const [found, doubted]: [Record<string, CrossCheckEntry>, Record<string, Scrutiny>] = await Promise.all([
     todo.length === 0
       ? Promise.resolve({})
-      : options.ask(buildCrossCheckPrompt(todo, gatherSources(options.projectRoot, options.proposalPath))).then((raw) =>
+      : options.ask(buildCrossCheckPrompt(todo, gatherSources(options.projectRoot, options.proposalPath), decidedInReview(options.review, options.items))).then((raw) =>
           parseCrossCheck(raw, todo, options.review),
         ),
     unscrutinized.length === 0
