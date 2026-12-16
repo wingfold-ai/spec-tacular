@@ -92,6 +92,46 @@ export function questionsOf(item: ReviewItem): Question[] {
 }
 
 /**
+ * The answer the drafting agent wrote into a requirement held back by a
+ * question left for later (`deferReason` `open question: <q>`), or null.
+ * The text still carries it: an evaluation run's implementing agent read
+ * "oldest first" in a requirement whose order nobody had decided.
+ */
+export function assumedAnswer(item: ReviewItem, deferReason: string | undefined): { question: string; answer: string } | null {
+  const prefix = 'open question: ';
+  if (!deferReason?.startsWith(prefix)) return null;
+  const asked = deferReason.slice(prefix.length);
+  const q = questionsOf(item).find((x) => x.question === asked);
+  return q && q.answer !== '' ? { question: q.question, answer: q.answer } : null;
+}
+
+/** What a concealed answer reads as. */
+export const HIDDEN_ANSWER = '(the agent\'s answer, hidden until you answer it)';
+
+/**
+ * The text with the agent's answers to `hidden` taken out of their asked
+ * lines. Revising a requirement after answering one of its questions showed
+ * its whole text, and with it the agent's answer to another question the
+ * developer had not answered yet.
+ */
+export function concealAnswers(text: string, hidden: Question[]): string {
+  const answered = hidden.filter((q) => q.answer !== '');
+  if (answered.length === 0) return text;
+  return text
+    .split('\n')
+    .map((line) => {
+      for (const q of answered) {
+        if (line.includes(q.question) && line.includes(q.answer)) {
+          return line.slice(0, line.indexOf(q.question) + q.question.length) +
+            line.slice(line.indexOf(q.question) + q.question.length).replace(q.answer, HIDDEN_ANSWER);
+        }
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+/**
  * Ids for the questions of one requirement, from their words.
  *
  * Not from their position: when a revision removes an answered question's

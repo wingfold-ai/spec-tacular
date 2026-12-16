@@ -12,14 +12,14 @@ import { useKeyboard } from '@opentui/solid';
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import type { ScrollBoxRenderable } from '@opentui/core';
 import type { ReviewSession } from '../core/session.ts';
-import { currentItem, position, questionLeftOpen, questionUnanswered } from '../core/session.ts';
+import { currentItem, position, questionLeftOpen, questionsUnanswered, questionUnanswered } from '../core/session.ts';
 import { renderCounts, renderProgressBar, wrap } from '../render/requirement.ts';
 import type { Finding } from '../core/concreteness.ts';
 import { exampleValues, renderExamples } from '../core/examples.ts';
 import { isRequirement, type ReviewItem } from '../core/requirements.ts';
 import type { Revisable } from '../core/refine.ts';
 import { isRisk, missingFields } from '../core/risks.ts';
-import { isQuestion, type Question } from '../core/questions.ts';
+import { concealAnswers, isQuestion, type Question } from '../core/questions.ts';
 import { answerInstruction, type Comparison } from '../core/answers.ts';
 import { FINDING_LABEL, type CrossFinding } from '../core/crosscheck.ts';
 import type { Scrutiny } from '../core/scrutiny.ts';
@@ -119,6 +119,11 @@ export interface ReviewScreenProps {
   onAnswer?: (given: string, comparison: { agreed: boolean; difference?: string; groundRule?: boolean }) => void;
   /** `d` on a question: left for later, its requirement deferred with it. */
   onDecideLater?: () => void;
+  /**
+   * Moves to an item by id: the question an accept is waiting on. Without it
+   * the developer looks for it with n and p.
+   */
+  onShow?: (id: string) => void;
   onMove: (delta: number) => void;
   onBack: () => void;
 }
@@ -240,10 +245,18 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const accept = () => {
     const current = item();
     if (!current) return;
+    // Taken to the question rather than told where it is: an evaluation run
+    // pressed p thirteen times to find two that a cross-check had added.
     const open = questionLeftOpen(props.session, current.item);
-    if (open) return setFlash(`Its question is left for later: “${open.question}” — answer that question first, earlier in the queue`);
+    if (open) {
+      props.onShow?.(open.id);
+      return setFlash(`“${current.item.name}” waits on this question, left for later — a answers it, then the requirement can be accepted`);
+    }
     const unanswered = questionUnanswered(props.session, current.item);
-    if (unanswered) return setFlash(`Answer its question first: “${unanswered.question}” — it is earlier in the queue`);
+    if (unanswered) {
+      props.onShow?.(unanswered.id);
+      return setFlash(`Answer this question first — “${current.item.name}” can be accepted after it`);
+    }
     if (!needsAcceptReason(current.item, props.acceptReason ?? 'decisions')) return props.onAccept('');
     setPrompt('accept');
   };
@@ -486,18 +499,24 @@ export function ReviewScreen(props: ReviewScreenProps) {
             <RevisePanel
               name={revising()!.item.name}
               current={revising()!.current}
+              conceal={(text) => concealAnswers(text, questionsUnanswered(props.session, revising()!.item))}
               seed={revising()!.seed ?? (item()?.state === 'rejected' && !item()?.drifted ? item()?.review.note : undefined)}
               unavailable={props.refine?.unavailable ?? null}
               propose={(turns, instruction) => props.refine!.propose(revising()!.item, turns, instruction)}
               describeGlossary={props.refine?.describeGlossary}
               onAccept={(block, refinement, instructions) => {
+                // Held by a question left for later, it stays deferred: saying it
+                // is pending again sent an evaluation run to accept it, refused.
+                const held = questionLeftOpen(props.session, revising()!.item);
                 const result = props.refine!.accept(revising()!.item, block, refinement, instructions);
                 if (result.ok) {
                   const now = currentItem(props.session);
                   setFlash(
-                    now && isQuestion(now.item)
-                      ? 'Revised and written — it comes up again after the open questions'
-                      : 'Revised and written — it is pending again: a accepts the new text',
+                    held
+                      ? `Revised and written — it stays deferred while its question is left for later: “${held.question}”`
+                      : now && isQuestion(now.item)
+                        ? 'Revised and written — it comes up again after the open questions'
+                        : 'Revised and written — it is pending again: a accepts the new text',
                   );
                 }
                 return result;

@@ -7,10 +7,10 @@
  * advisor is a fake; the Foundation is real files in a temp dir.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ask } from '../src/core/advisor.ts';
-import { answerFoundation, foundationDir, guidedQuestions } from '../src/core/foundation.ts';
+import { answerFoundation, DEFERRED, foundationDir, guidedQuestions } from '../src/core/foundation.ts';
 import { foundationGate } from '../src/core/gate.ts';
 import { freshChange, mountApp } from './support/app-harness.tsx';
 
@@ -192,11 +192,15 @@ describe('the ground rules', () => {
     await ui.press('return');
     expect(ui.frame()).toContain('press tab (or type "skip")');
 
+    // A detail set aside for later, as the advisor records one: not asked,
+    // but not hidden either — "all answered" alone read as nothing left.
+    appendFileSync(join(foundationDir(ui.root), 'domain.md'), `\n## How refunds are handled\n\n${DEFERRED}\n`);
     for (let i = 1; i < 19; i++) {
       await ui.type(`answer ${i}`);
       await ui.press('return');
     }
     expect(ui.frame()).toContain('All 19 ground rules are answered.');
+    expect(ui.frame()).toContain('1 more is recorded for later, not asked now');
     await ui.press('return');
 
     // First change: explained, then created from the overview

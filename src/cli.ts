@@ -2274,6 +2274,7 @@ async function main(): Promise<number> {
       stage: () => projectStage(args.cwd, statuses.size, args.driver),
       setup: () => setUpProject(args.cwd, args.driver),
       questions: () => guidedQuestions(args.cwd),
+      laterQuestions: () => loadFoundation(args.cwd).filter(isDeferred).length,
       answer: (question, text) => answerFoundation(question.item, text),
       createChange: async (name, description, kind) => {
         try {

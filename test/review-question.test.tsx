@@ -13,7 +13,8 @@ import type { Comparison } from '../src/core/answers.ts';
 import { type Question, withQuestions } from '../src/core/questions.ts';
 import { parseSpecFile } from '../src/core/requirements.ts';
 import { emptyReview } from '../src/core/review.ts';
-import { answerQuestion, decide, decideLater, move, openSession, skip, type ReviewSession } from '../src/core/session.ts';
+import { answerQuestion, currentItem, decide, decideLater, move, moveTo, openSession, skip, type ReviewSession } from '../src/core/session.ts';
+import { HIDDEN_ANSWER } from '../src/core/questions.ts';
 import { ReviewScreen } from '../src/tui/review.tsx';
 
 const SPEC = `## ADDED Requirements
@@ -70,14 +71,15 @@ async function mount(options: { compare?: (q: Question, text: string, given: str
         onSkip={() => setSession((s) => skip(s))}
         onEdit={() => {}}
         onMove={(d) => setSession((s) => move(s, d))}
+        onShow={(id) => setSession((s) => moveTo(s, s.items.findIndex((i) => i.item.id === id)))}
         onBack={() => {}}
         refine={{
           unavailable: null,
           current: (item) => {
             revising.push({ name: item.name });
-            return { ok: true, block: `### Requirement: ${item.name}` };
+            return { ok: true, block: `### Requirement: ${item.name}\n\n${item.text}` };
           },
-          propose: async () => ({ block: '', summary: '', warnings: [] }),
+          propose: async () => ({ block: '### Requirement: revised\n\nThe description is shown.', summary: 'shown', warnings: [] }),
           accept: () => ({ ok: true }),
         }}
       />
@@ -221,5 +223,48 @@ describe("the agent's questions, asked blind", () => {
     await ui.press('r');
     expect(ui.revising).toEqual([]);
     expect(ui.frame()).toContain('Answer it first');
+  });
+
+  test('accepting a requirement with an unanswered question takes you to the question', async () => {
+    const ui = await mount();
+    await ui.press('s', 's');
+    const requirement = currentItem(ui.session())!.item;
+    expect(requirement.capability).toBe('expenses');
+    await ui.press('a');
+    const now = currentItem(ui.session())!.item as Question;
+    expect(now.capability).toBe('questions');
+    expect(now.parent).toBe(requirement.id);
+    expect(ui.frame()).toContain('Answer this question first');
+    expect(ui.session().items.find((i) => i.item.id === requirement.id)!.state).toBe('pending');
+  });
+
+  test("revising a requirement keeps the agent's answers to unanswered questions hidden", async () => {
+    const ui = await mount();
+    await ui.press('s', 's');
+    expect(currentItem(ui.session())!.item.capability).toBe('expenses');
+    await ui.press('r');
+    const frame = ui.frame();
+    expect(ui.revising).toHaveLength(1);
+    expect(frame).not.toContain('It means everyone');
+    expect(frame).not.toContain('Half up, to the nearest cent');
+    expect(frame).toContain(HIDDEN_ANSWER.slice(0, 30));
+  });
+
+  test('a revised requirement waiting on a question left for later is said to stay deferred', async () => {
+    const ui = await mount({ compare: same });
+    const q = currentItem(ui.session())!.item as Question;
+    await ui.press('d');
+    const at = ui.session().items.findIndex((i) => i.item.id === q.parent);
+    const cursor = ui.session().cursor;
+    for (let i = cursor; i < at; i++) await ui.press('n');
+    expect(currentItem(ui.session())!.item.id).toBe(q.parent);
+    await ui.press('r');
+    await ui.type('show the description');
+    await ui.press('RETURN');
+    await ui.settle();
+    await ui.press('a');
+    const frame = ui.frame();
+    expect(frame).toContain('stays deferred');
+    expect(frame).not.toContain('pending again');
   });
 });

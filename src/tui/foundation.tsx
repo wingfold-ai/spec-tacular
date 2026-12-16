@@ -103,6 +103,11 @@ export interface FoundationScreenProps {
   onFinish?: (open: GuidedQuestion[]) => void;
   /** Leaves the setup, finished or not. */
   onClose: () => void;
+  /**
+   * Ground rules recorded for later and not in `questions`: details the
+   * scaffold or the advisor set aside, raised when a change needs them.
+   */
+  later?: number;
 }
 
 const INTRO = [
@@ -556,6 +561,13 @@ export function FoundationScreen(props: FoundationScreenProps) {
               </text>
               <text style={{ fg: THEME.text }}>
                 {`${open().length} ${open().length === 1 ? 'is' : 'are'} left for later — open, but not blocking the first change.`}
+              </text>
+            </Show>
+            {/* Not "all answered" alone: an evaluation run read that while 27 more
+                were set aside unasked, and met them later as cross-check notes. */}
+            <Show when={(props.later ?? 0) > 0}>
+              <text style={{ fg: THEME.text }}>
+                {`${props.later} more ${props.later === 1 ? 'is' : 'are'} recorded for later, not asked now — a change that needs one asks it then.`}
               </text>
             </Show>
             <text>{' '}</text>
