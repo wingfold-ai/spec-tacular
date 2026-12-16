@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FoundationAdvisor, type Ask } from '../../src/core/advisor.ts';
-import { answerFoundation, guidedQuestions, scaffoldFoundation } from '../../src/core/foundation.ts';
+import { answerFoundation, guidedQuestions, isDeferred, loadFoundation, scaffoldFoundation } from '../../src/core/foundation.ts';
 import { projectStage } from '../../src/core/guide.ts';
 import type { Job } from '../../src/core/jobs.ts';
 import { buildPipeline, type ChangePipeline } from '../../src/core/pipeline.ts';
@@ -159,6 +159,7 @@ export async function mountApp(
       return { ok: true };
     },
     questions: () => guidedQuestions(root),
+    laterQuestions: () => loadFoundation(root).filter(isDeferred).length,
     answer: (q, text) => answerFoundation(q.item, text),
     createChange: async (name, description, kind) => {
       changes.push(freshChange(name));

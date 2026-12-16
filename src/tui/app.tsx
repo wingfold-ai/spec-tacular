@@ -110,6 +110,8 @@ export interface TuiInput {
   setup: () => Promise<Result>;
   /** The Foundation questions in the order the setup asks them. */
   questions: () => GuidedQuestion[];
+  /** Foundation questions left for later, not asked by the setup. */
+  laterQuestions?: () => number;
   answer: (question: GuidedQuestion, text: string) => Result;
   /** `defect` creates it with the defect schema: report first, reproducer before the fix. */
   createChange: (name: string, description: string, kind?: 'change' | 'defect') => Promise<Result>;
@@ -473,6 +475,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
   const [stage, setStage] = createSignal<ProjectStage>(props.input.stage());
   const [screen, setScreen] = createSignal<Screen>('home');
   const [questions, setQuestions] = createSignal<GuidedQuestion[]>(props.input.questions());
+  const [later, setLater] = createSignal(props.input.laterQuestions?.() ?? 0);
   const [help, setHelp] = createSignal(false);
   /**
    * The new-change prompt: what it should do first, then a name proposed from
@@ -638,6 +641,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
 
   const refreshFoundation = () => {
     setQuestions(props.input.questions());
+    setLater(props.input.laterQuestions?.() ?? 0);
     setStage(props.input.stage());
     setRoadmap(props.input.roadmap?.() ?? null);
     if (advisor) setMeta(advisor.meta());
@@ -1868,6 +1872,7 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
       <Show when={screen() === 'foundation'}>
         <FoundationScreen
           questions={questions()}
+          later={later()}
           meta={meta()}
           thinking={thinking()}
           advisorNote={props.input.advisorNote ?? null}
@@ -2292,6 +2297,10 @@ function App(props: { input: TuiInput; onQuit: () => void }) {
             onGlossary={onGlossary}
             refine={refinePort()}
             onMove={(d) => commit(moveCursor(session()!, d))}
+            onShow={(id) => {
+              const at = session()!.items.findIndex((i) => i.item.id === id);
+              if (at >= 0) commit(moveTo(session()!, at));
+            }}
             findings={findings()}
             crossCheck={crossCard()}
             notice={reviewNotice()}

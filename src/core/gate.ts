@@ -209,7 +209,7 @@ export function evidenceWarnings(pipeline: ChangePipeline): string[] {
   if (e.stale) parts.push(`${e.stale} stale`);
   if (e.unconnected) parts.push(`${e.unconnected} through a harness not shown to reach the code`);
   if (e.missing) parts.push(`${e.missing} without evidence`);
-  return [`evidence ${e.passing + e.excepted}/${e.total}: ${parts.join(', ')} — see \`spec-tacular evidence ${pipeline.name}\``];
+  return [`evidence ${e.passing + e.excepted}/${e.total}: ${parts.join(', ')} — \`spec-tacular evidence ${pipeline.name} --run\` runs the tests and records it`];
 }
 
 /** For a defect change: what does not fit whose bug the report says it is. */

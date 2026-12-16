@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { answerInstruction, buildComparePrompt, parseComparison } from '../src/core/answers.ts';
 import { vagueTerms } from '../src/core/formal/formal.ts';
-import { migrateQuestionIds, questionsOf, withQuestions } from '../src/core/questions.ts';
+import { assumedAnswer, concealAnswers, HIDDEN_ANSWER, migrateQuestionIds, questionsOf, withQuestions } from '../src/core/questions.ts';
+import { planArchive } from '../src/core/archive.ts';
 import { parseSpecFile } from '../src/core/requirements.ts';
 import { emptyReview, setState } from '../src/core/review.ts';
 import { renderReviewRecord } from '../src/core/review-record.ts';
@@ -129,6 +130,16 @@ describe('what the agents are told about a requirement held back by a question',
     expect(text).toContain('Do not\ndesign, plan or build an answer to it');
     expect(text).toContain('- money: Amounts in cents (open question: Are negative amounts allowed?)');
     expect(text).not.toContain('Accepted in principle');
+    // Its text still carries the drafting agent's answer; it is named as a guess.
+    expect(text).toContain('Its text assumes "No; they are refused.": the drafting agent\'s guess, not a decision');
+  });
+
+  test('the pending register says which answer the text assumes', () => {
+    let session = openSession('c', withQuestions([req!]), emptyReview('c'));
+    session = decideLater(moveTo(session, 1));
+    const [diverted] = planArchive('c', session.items.filter((i) => i.item.id === req!.id)).diverting;
+    expect(diverted!.needs).toBe('open question: Are negative amounts allowed? — the text assumes "No; they are refused.", which nobody decided');
+    expect(assumedAnswer(req!, 'needs a deployed instance')).toBeNull();
   });
 });
 
@@ -164,5 +175,16 @@ describe('after a revision is written', () => {
     expect(currentItem(backToQuestions(moveTo(session, 2)))!.item.name).toBe('Are negative amounts allowed?');
     session = answerQuestion(moveTo(session, 1), 'No', { agreed: true });
     expect(currentItem(backToQuestions(moveTo(session, 2)))!.item.id).toBe(req!.id);
+  });
+});
+
+describe('answers kept hidden while revising', () => {
+  test("only the unanswered questions' answers, only on their asked lines", () => {
+    const [rounding, negative] = questionsOf(req!);
+    const text = concealAnswers(req!.text, [negative!]);
+    expect(text).not.toContain('No; they are refused.');
+    expect(text).toContain(`Are negative amounts allowed? — ${HIDDEN_ANSWER}`);
+    expect(text).toContain(rounding!.answer);
+    expect(concealAnswers(req!.text, [])).toBe(req!.text);
   });
 });

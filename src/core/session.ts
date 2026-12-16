@@ -249,6 +249,11 @@ export function questionLeftOpen(session: ReviewSession, item: ReviewItem): Ques
   return left ? (left.item as Question) : null;
 }
 
+/** Every question of `item` not answered yet: their answers stay hidden. */
+export function questionsUnanswered(session: ReviewSession, item: ReviewItem): Question[] {
+  return session.items.filter((i) => isQuestion(i.item) && i.item.parent === item.id && isOpen(i)).map((i) => i.item as Question);
+}
+
 /**
  * A question of `item` not answered yet. Accepting the requirement first
  * would read the answer off its text: an evaluation run accepted one while a
