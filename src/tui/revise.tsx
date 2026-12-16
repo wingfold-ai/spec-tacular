@@ -51,6 +51,12 @@ export interface RevisePanelProps {
    * Absent: the text is already where it belongs, and there is nothing to take.
    */
   onKeep?: (text: string) => { ok: true } | { ok: false; reason: string };
+  /**
+   * What the screen shows of a text: the requirement with the agent's answers
+   * to questions still unanswered taken out. The file and the agent get it
+   * whole.
+   */
+  conceal?: (text: string) => string;
 }
 
 const STYLE: Record<DiffLine['op'], string> = { ' ': THEME.text, '-': THEME.err, '+': THEME.ok };
@@ -101,11 +107,12 @@ export function RevisePanel(props: RevisePanelProps) {
   onCleanup(() => clearInterval(ticker));
 
   const width = () => Math.max(contentWidth() - 10, 40);
+  const shown = (text: string) => props.conceal?.(text) ?? text;
 
   const diff = createMemo(() => {
     const next = latest();
     if (!next) return [];
-    return lineDiff(props.current.split('\n'), next.block.split('\n')).flatMap((l) => wrapDiff(l, width()));
+    return lineDiff(shown(props.current).split('\n'), shown(next.block).split('\n')).flatMap((l) => wrapDiff(l, width()));
   });
   /** Rows for the diff, after the header, summary, warnings and keys. */
   const height = () => Math.max(dims().height - 18 - (latest()?.warnings.length ?? 0), 6);
@@ -122,7 +129,7 @@ export function RevisePanel(props: RevisePanelProps) {
 
   /** What is being revised, in full: on screen until the first proposal replaces it with a diff. */
   const currentRows = createMemo(() =>
-    props.current.split('\n').flatMap((line) => (line.trim() === '' ? [''] : wrap(line, width() - 2))));
+    shown(props.current).split('\n').flatMap((line) => (line.trim() === '' ? [''] : wrap(line, width() - 2))));
   const currentHeight = () => Math.max(dims().height - 20 - draftRows().length, 5);
   const scrollCurrent = (delta: number) =>
     setCurrentTop((t) => Math.min(Math.max(t + delta, 0), Math.max(currentRows().length - currentHeight(), 0)));

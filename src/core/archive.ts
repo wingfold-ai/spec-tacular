@@ -25,6 +25,7 @@ import {
 import { addToRegister, type PendingEntry } from './pending.ts';
 import type { ReviewedItem } from './review.ts';
 import { isRequirement } from './requirements.ts';
+import { assumedAnswer } from './questions.ts';
 
 export interface ArchivePlan {
   change: string;
@@ -36,6 +37,16 @@ export interface ArchivePlan {
   unresolved: string[];
   /** Delta files that would be left with no requirements at all. */
   emptied: string[];
+}
+
+/**
+ * What would verify it. For a question left for later, also the answer the
+ * text assumes: the register keeps the text verbatim, and it reads as decided.
+ */
+function needsOf(entry: ReviewedItem): string {
+  const reason = entry.review.deferReason || 'not recorded';
+  const assumed = assumedAnswer(entry.item, entry.review.deferReason);
+  return assumed ? `${reason} — the text assumes "${assumed.answer}", which nobody decided` : reason;
 }
 
 /** What would happen, without touching anything. */
@@ -55,7 +66,7 @@ export function planArchive(change: string, reviewed: ReviewedItem[]): ArchivePl
         body: requirementBody(entry.item.file, entry.item.name),
         change,
         deferred: new Date().toISOString().slice(0, 10),
-        needs: entry.review.deferReason || 'not recorded',
+        needs: needsOf(entry),
       });
     } else unresolved.push(entry.item.id);
   }

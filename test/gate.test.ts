@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { buildPipeline, buildsOnCode, type ReviewByArtifact } from '../src/core/pipeline.ts';
-import { gateFor, riskWarnings, staleArtifacts } from '../src/core/gate.ts';
+import { buildPipeline, buildsOnCode, type ChangePipeline, type ReviewByArtifact } from '../src/core/pipeline.ts';
+import { evidenceWarnings, gateFor, riskWarnings, staleArtifacts } from '../src/core/gate.ts';
 import type { OpenSpecArtifact, OpenSpecChangeStatus } from '../src/adapter/types.ts';
 import type { ReviewSummary } from '../src/core/review.ts';
 
@@ -277,6 +277,21 @@ describe('risks in the pipeline', () => {
       'no guard task for 2 risks: "A", "B"',
       'guard ticked off without being shown red: "C"',
       '4 files changed outside the boundary: x, y, z and 1 more',
+    ]);
+  });
+});
+
+describe('evidence owed after implementing', () => {
+  test('names the command that records it, not just the matrix', () => {
+    // An evaluation run read "evidence 1/23" with the test report already
+    // written, and found --run only in --help.
+    const pipeline = {
+      name: 'add-expenses',
+      apply: { tasks: { done: 3, total: 3 } },
+      evidence: { complete: false, total: 23, passing: 1, excepted: 0, failing: 0, stale: 0, unconnected: 0, missing: 22 },
+    } as unknown as ChangePipeline;
+    expect(evidenceWarnings(pipeline)).toEqual([
+      'evidence 1/23: 22 without evidence — `spec-tacular evidence add-expenses --run` runs the tests and records it',
     ]);
   });
 });

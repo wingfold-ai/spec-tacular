@@ -21,6 +21,7 @@ import { registerStates, renderRegister } from './hazards.ts';
 import { loadRoadmap, type Roadmap } from './roadmap.ts';
 import { glossaryPath } from './formal/glossary.ts';
 import type { ReviewedItem } from './review.ts';
+import { assumedAnswer } from './questions.ts';
 
 export interface ContextBundle {
   /** What the project is for, in the developer's words — greenfield only. */
@@ -211,6 +212,8 @@ export function renderContext(bundle: ContextBundle): string {
     );
     for (const item of undecided) {
       out.push(`- ${item.item.capability}: ${item.item.name} (${item.review.deferReason})`);
+      const assumed = assumedAnswer(item.item, item.review.deferReason);
+      if (assumed) out.push(`  Its text assumes "${assumed.answer}": the drafting agent's guess, not a decision — do not build it.`);
     }
     out.push('');
   }

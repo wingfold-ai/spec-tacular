@@ -89,6 +89,13 @@ artifacts:
       reviewed as such. Endpoint paths, status codes, field names, table names,
       class names, file paths and library names are all concrete values.
 
+      A value something already decides is a contract: write it unmarked.
+      The ground rules, the brief, the proposal or an accepted spec may
+      decide it — for example the ground rules say an API's error codes are
+      part of its contract, so a requirement naming the code a refusal
+      returns names it plainly (`invalid_amount`), not as an example. Mark
+      only what nothing has decided.
+
       Write this:
         The system SHALL let an authenticated user export their data in a
         portable, machine-readable format. {{example: CSV}}
@@ -447,6 +454,10 @@ apply:
     Put the tag the task names into the test's name, or its suite's —
     `test('[req:export#export-data] exports only the caller\'s rows', …)`.
     A test without its tag is not counted as evidence for anything.
+
+    When every task is ticked, run `spec-tacular evidence --run`: it runs
+    the tests and records which accepted requirement each one verifies.
+    Name anything it still lists as missing or failing in your summary.
 
     Where the section "How this change's formal requirements are verified"
     says they are verified through matrices — and only there — this
