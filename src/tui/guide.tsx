@@ -36,7 +36,7 @@ export function FirstChangeGuide() {
     '',
     'A change is one slice of work, small enough to review in one sitting —',
     '"add user login", not "build the app". It moves through five artifacts,',
-    'which you review in this order:',
+    'and each one waits until you have accepted the one before it:',
     '',
     '  proposal   why this change, and what it changes',
     '  specs      the requirements, which you review one at a time',
