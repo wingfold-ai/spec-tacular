@@ -108,7 +108,7 @@ openspec init          # pick your agent: Claude Code or opencode
 spec-tacular           # opens the TUI; for opencode: spec-tacular --driver opencode
 ```
 
-The start screen walks you through setup, the ground rules and your first change. Press `?` for every key. The [quickstart](https://spec-tacular.app/docs/getting-started/quickstart) goes from here to a first accepted change, with screenshots of each step.
+The start screen walks you through setup, the ground rules and your first change. Press `?` for every key. The [quickstart](https://spec-tacular.app/docs/getting-started/quickstart) goes from here to a first accepted change, with screenshots of each step. In a narrow terminal you’ll see a compact logo.
 
 ## Documentation
 

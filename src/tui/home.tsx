@@ -7,6 +7,7 @@
  * detail appears. Enter always takes the highlighted — next — step.
  */
 
+import { measureText } from '@opentui/core';
 import { useKeyboard } from '@opentui/solid';
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import { GRADIENT, THEME } from './theme.ts';
@@ -33,6 +34,7 @@ export interface HomeProps {
 }
 
 const LOGO = 'spec-tacular';
+const BLOCK_WIDTH = measureText({ text: LOGO, font: 'block' }).width;
 const TAGLINE = 'spec-driven development — every requirement reviewed before it is built';
 
 export function HomeScreen(props: HomeProps) {
@@ -51,8 +53,8 @@ export function HomeScreen(props: HomeProps) {
     const shift = Math.floor(tick() / 3);
     return [...LOGO].map((_, i) => GRADIENT[(i + shift) % GRADIENT.length]!);
   });
-  // `block` needs about 100 columns; narrower terminals get the compact font.
-  const font = createMemo(() => (contentWidth() >= 104 ? 'block' : 'tiny'));
+  // Measure the whole logo so the font stays the same as the letters appear.
+  const font = createMemo(() => (contentWidth() >= BLOCK_WIDTH ? 'block' : 'tiny'));
 
   const total = () => props.actions.length + 1; // + Quit
   const press = (i: number) => {

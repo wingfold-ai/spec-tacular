@@ -71,6 +71,20 @@ const heldAdvisor = () => {
 };
 
 describe('the start screen', () => {
+  test.each([
+    [103, '█▀▀'],
+    [104, '█▀▀'],
+    [105, '█▀▀'],
+    [106, '█▀▀'],
+    [107, '███████╗'],
+    [108, '███████╗'],
+  ] as const)('chooses a font that fits the full logo at %i columns', async (width, firstLetter) => {
+    const ui = await mountApp({ width });
+    mounted.push(ui);
+    // Even the first S should use the final font while the logo types itself in.
+    expect(ui.frame()).toContain(firstLetter);
+  });
+
   test('shows the logo and a Start button that sets the folder up', async () => {
     const ui = await mountApp({});
     mounted.push(ui);
