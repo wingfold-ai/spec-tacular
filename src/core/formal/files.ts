@@ -20,8 +20,7 @@ import { dirname, join, relative } from 'node:path';
 import { matrixConfig } from './config.ts';
 import { compiledMapping, loadMapping, mappingPath } from './harness.ts';
 // Embedded as text, like the schema files, so a compiled binary carries it.
-// TypeScript reads a .ts import as a module; Bun's text loader gives the source.
-// @ts-expect-error -- a text import of a TypeScript file
+// Bun's text loader gives the source, and TypeScript (7.1 on) types it as a string.
 import runnerSource from '../../../runners/spec-tacular-matrix.ts' with { type: 'text' };
 import { slugify, type ReviewItem } from '../requirements.ts';
 import { isRisk } from '../risks.ts';
@@ -30,7 +29,7 @@ import { formalOf } from './formal.ts';
 import type { Glossary } from './glossary.ts';
 import { matricesFor, type Matrix } from './matrix.ts';
 
-export const RUNNER_SOURCE = runnerSource as string;
+export const RUNNER_SOURCE: string = runnerSource;
 
 export { matrixConfig, type MatrixConfig } from './config.ts';
 
