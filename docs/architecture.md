@@ -7,7 +7,7 @@
 | Language | TypeScript | OpenSpec is TypeScript and ships a library entry (`exports: "."` → `dist/index.js`, re-exporting `./core`). Same language means we can import its parsers and artifact graph instead of reimplementing them. |
 | Runtime | Bun | What opencode uses; fast start matters for a CLI you open constantly. Node ≥20.19 stays supported as a fallback target. |
 | TUI | **OpenTUI** (`@opentui/core`) + **SolidJS** (`@opentui/solid`) | This is exactly what opencode's TUI is built on (`packages/tui/package.json`). You said you like that UI — this is that UI's foundation, not an approximation of it. Solid's fine-grained reactivity fits a dashboard where a background job updates one pane. |
-| Keybindings | `@opentui/keymap` | Same as opencode; gives leader keys and chords for free. |
+| Keybindings | `useKeyboard` from `@opentui/solid` | Plain handlers per screen; the keys every screen shares are in `src/tui/input.ts`. |
 | Agent execution | Pluggable driver | Claude Code / opencode / codex invoked as subprocesses. Never hardcode one vendor. |
 | State | JSON sidecar files in-repo | Reviewable in git, diffable, no database, survives clone. |
 
