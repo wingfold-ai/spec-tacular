@@ -318,7 +318,7 @@ describe('e: revising a requirement with the agent', () => {
   test('a rejected requirement starts the prompt from why it was rejected', async () => {
     const ui = await mount({ before: (s) => decide(s, 'rejected', { note: 'the timeout must be configurable' }) });
     await ui.press('p'); // decide moved on; back to it
-    await ui.press('e');
+    await ui.press('r');
     expect(ui.frame()).toContain('› the timeout must be configurable');
     await ui.press('RETURN');
     expect(ui.asked[0]!.instruction).toBe('the timeout must be configurable');

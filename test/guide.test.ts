@@ -260,6 +260,16 @@ describe('the next step for a change', () => {
     expect(step.text).toContain('2 requirements waiting');
   });
 
+  test('rejected requirements point to the revise key shown in review', () => {
+    const p = buildPipeline(
+      change([a('proposal', 'done'), a('specs', 'done', ['proposal']), a('design', 'ready', ['specs'])]),
+      { specs: summary({ pending: 0, accepted: 1, rejected: 2 }) },
+    );
+    const step = nextStep(p, true);
+    expect(step.actions).toEqual(['review']);
+    expect(step.text).toContain('2 requirements rejected. Revise them in the review (r on each)');
+  });
+
   test('accepted specs unlock the design', () => {
     const p = buildPipeline(
       change([a('proposal', 'done'), a('specs', 'done', ['proposal']), a('design', 'ready', ['specs'])]),
