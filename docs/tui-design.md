@@ -53,7 +53,8 @@ attention.
 
   ████████████░░░░░░░░░░░░░░░  17 accepted · 3 rejected · 2 deferred
 
-  a accept   r reject   e edit   d defer   s skip   n/p move   q back
+  a accept · r revise with AI · x reject · d defer · ctrl+e editor · s skip
+  n/p move · ? help · q back
 ```
 
 ### Design review
@@ -76,20 +77,23 @@ Verify one here and it merges into the main specs.
 
 | Key | Action |
 | --- | --- |
-| `a` `r` `e` `d` `s` | accept · reject · edit · defer · skip |
+| `a` `r` `x` `d` `s` | accept · revise with AI · reject · defer · skip |
+| `ctrl+e` | open it in `$EDITOR` (`E` works too where nothing is typed) |
+| `y` | copy it |
 | `m` then `1`–`9` | mark a flagged value as an example, not a contract |
 | `n` `p` | next · previous requirement |
 | `p` | promote a global decision to an ADR; on any other item, previous |
-| `g` then `d`/`r`/`j`/`k`/`v` | go to dashboard · review · jobs · decisions · pending validation |
 | `ctrl+j` | toggle the job overlay, from anywhere including mid-review |
-| `x` | cancel the selected job (asks first) |
+| `x` | in the job overlay: cancel the selected job (asks first) |
 | `Enter` | descend the hierarchy (a change → its review queue) |
 | `ctrl+c` | cancel a prompt, or go back one level |
 | `?` | context-sensitive help |
 | `q` | back, or quit at the top level |
 
-`g`-prefixed chords come from `@opentui/keymap`, matching opencode's leader-key
-feel. All bindings are remappable from config.
+The same interaction has the same key on every screen; the shared ones are in
+`src/tui/input.ts` (`KEYS`). Where you are typing, a bare letter is text, so
+revising takes `ctrl+r` there. Press `?` for the keys of every screen. The
+bindings are fixed; there is no config for them.
 
 **Not `escape`.** A lone ESC is the prefix of every escape sequence, so a
 terminal parser cannot deliver it until it sees what follows — pressed alone it
