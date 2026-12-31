@@ -3,7 +3,7 @@
 preload = ["@opentui/solid/preload"]
 
 [test]
-preload = ["@opentui/solid/preload"]
+preload = ["@opentui/solid/preload", "./test/support/home.ts"]
 # Bun's own coverageThreshold applies to every file; the floor CI enforces is
 # on the totals instead (.github/workflows/ci.yml, "Coverage floor").
 coverageSkipTestFiles = true
