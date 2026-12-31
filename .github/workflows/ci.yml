@@ -167,7 +167,8 @@ jobs:
 
   openspec:
     # spec-tacular supports OpenSpec from 1.11 (src/adapter/version.ts): the
-    # oldest supported release, the last 1.x and 2.x run the tests that drive
+    # oldest supported release, the last 1.x, the first 2.x and a recent 2.x
+    # (which installs its skills in the home folder) run the tests that drive
     # the real CLI, from a fresh project to an archived change.
     name: OpenSpec ${{ matrix.openspec }}
     needs: changes
@@ -177,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        openspec: ["1.11.0", "1.17.0", "2.0.0"]
+        openspec: ["1.11.0", "1.17.0", "2.0.0", "2.4.1"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

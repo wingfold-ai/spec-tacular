@@ -22,13 +22,15 @@ afterEach(() => {
 });
 
 /** A git repo with `openspec init` run for Claude Code and spec-tacular's schema installed. */
-function project(): { root: string; adapter: OpenSpecAdapter } {
+function project(): { root: string; home: string; adapter: OpenSpecAdapter } {
   const root = mkdtempSync(join(tmpdir(), 'spectacular-openspec-'));
-  dirs.push(root);
+  // Newer OpenSpec versions install the skills in the home folder: one per project here.
+  const home = mkdtempSync(join(tmpdir(), 'spectacular-openspec-home-'));
+  dirs.push(root, home);
   execFileSync('git', ['init', '-q'], { cwd: root });
-  execFileSync(openspec!, ['init', '--tools', 'claude'], { cwd: root, stdio: 'pipe' });
+  execFileSync(openspec!, ['init', '--tools', 'claude'], { cwd: root, stdio: 'pipe', env: { ...process.env, HOME: home } });
   initProject(root);
-  return { root, adapter: new OpenSpecAdapter({ cwd: root, bin: openspec! }) };
+  return { root, home, adapter: new OpenSpecAdapter({ cwd: root, bin: openspec! }) };
 }
 
 const SPEC = `## ADDED Requirements
@@ -49,8 +51,8 @@ describe.skipIf(!openspec)('with the real OpenSpec CLI', () => {
   }, 30_000);
 
   test('openspec init sets the agent up where spec-tacular looks for it', () => {
-    const { root } = project();
-    expect(openSpecToolsInstalled(root, 'claude')).toBe(true);
+    const { root, home } = project();
+    expect(openSpecToolsInstalled(root, 'claude', home)).toBe(true);
   }, 30_000);
 
   test('a change runs from new to archived on the spec-tacular schema', async () => {

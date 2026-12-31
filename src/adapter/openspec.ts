@@ -12,6 +12,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   isChangeError,
@@ -55,13 +56,28 @@ export function isOpenSpecProject(dir: string): boolean {
 const AGENT_DIRS: Record<string, string[]> = { claude: ['.claude'], opencode: ['.opencode', '.agents'] };
 
 /**
- * Whether `openspec init` wired OpenSpec into `driver`: its skills and
- * commands are how the agent knows the workflow. An agent OpenSpec does not
- * know counts as wired — there is nothing to check.
+ * Where newer OpenSpec 2 releases put them instead unless told otherwise: once
+ * per machine, in the home folder, leaving nothing in the project. Claude
+ * Code's folder moves with CLAUDE_CONFIG_DIR, for OpenSpec as for Claude Code.
  */
-export function openSpecToolsInstalled(dir: string, driver: string): boolean {
-  const agentDirs = AGENT_DIRS[driver];
-  return !agentDirs || agentDirs.some((d) => existsSync(join(dir, d, 'skills', 'openspec-apply-change')));
+const GLOBAL_AGENT_DIRS: Record<string, (home: string) => string> = {
+  claude: (home) => process.env.CLAUDE_CONFIG_DIR?.trim() || join(home, '.claude'),
+  opencode: (home) => join(home, '.agents'),
+};
+
+/**
+ * Whether `openspec init` wired OpenSpec into `driver`, for this project or
+ * for the whole machine: its skills and commands are how the agent knows the
+ * workflow. An agent OpenSpec does not know counts as wired — there is nothing
+ * to check.
+ */
+export function openSpecToolsInstalled(dir: string, driver: string, home = homedir()): boolean {
+  const inProject = AGENT_DIRS[driver];
+  if (!inProject) return true;
+  const agentDirs = inProject.map((d) => join(dir, d));
+  const global = GLOBAL_AGENT_DIRS[driver];
+  if (global) agentDirs.push(global(home));
+  return agentDirs.some((d) => existsSync(join(d, 'skills', 'openspec-apply-change')));
 }
 
 export class OpenSpecAdapter {

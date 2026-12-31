@@ -45,4 +45,31 @@ describe('whether openspec init set up the agent', () => {
   test('an agent OpenSpec does not know is not checked', () => {
     expect(openSpecToolsInstalled(root(), 'other')).toBe(true);
   });
+
+  test('installed for the whole machine: the home folder has the skills, the project has none', () => {
+    const r = root();
+    const home = root();
+    skill(home, '.agents');
+    expect(openSpecToolsInstalled(r, 'opencode', home)).toBe(true);
+    // As in a project, Claude Code needs its own link.
+    expect(openSpecToolsInstalled(r, 'claude', home)).toBe(false);
+    skill(home, '.claude');
+    expect(openSpecToolsInstalled(r, 'claude', home)).toBe(true);
+  });
+
+  test('installed for the whole machine, with CLAUDE_CONFIG_DIR set', () => {
+    const r = root();
+    const home = root();
+    const config = root();
+    skill(home, '.claude');
+    process.env.CLAUDE_CONFIG_DIR = config;
+    try {
+      // Claude Code reads only the folder it was pointed at.
+      expect(openSpecToolsInstalled(r, 'claude', home)).toBe(false);
+      skill(config);
+      expect(openSpecToolsInstalled(r, 'claude', home)).toBe(true);
+    } finally {
+      delete process.env.CLAUDE_CONFIG_DIR;
+    }
+  });
 });
