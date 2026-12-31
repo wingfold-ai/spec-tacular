@@ -222,7 +222,7 @@ export function nextStep(
       return {
         text:
           `${r.rejected} ${noun}${r.rejected === 1 ? '' : 's'} rejected. ` +
-          'Revise them in the review (e on each), then accept.',
+          'Revise them in the review (r on each), then accept.',
         actions: ['review'],
       };
     }
